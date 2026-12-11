@@ -1,0 +1,76 @@
+agent: forum-builder
+
+# 论坛域：VTR 论坛（/api/forum）。
+# 后端事实（已核对 ForumController / ForumServiceImpl）：
+#   - POST /api/forum/post  @PreAuthorize("isAuthenticated()")，教师/学生都能发；
+#     返回 Result<Long>（新帖 id，2026-12-01 起），但**不带审核状态**，
+#     所以写完要回读 forum.list_posts 拿 auditStatus。
+#   - createPost 会跑 ContentRiskService.assess：低风险直接 APPROVED，
+#     高风险落 PENDING 并通知管理员。回复必须区分这两种状态，不能一律说"已发布"。
+#   - 评论 / 点赞：登录即可（isAuthenticated）；
+#   - 删帖 / 删评论：管理员，或帖子 / 评论作者本人（后端按当前 token 判定）；
+#   - 审核 / 置顶 / 取消置顶：ADMIN / SUPER_ADMIN，走 admin-builder。
+tools:
+  - name: forum.create_post
+    description: 在论坛发一个新帖（提问 / 分享 / 讨论；内容会自动过内容风控，高风险帖需管理员审核后才对外可见）
+    risk: R2
+    method: POST
+    path: /api/forum/post
+    body: [title, content, postType, audience, courseId, courseName]
+    required: [title, content]
+    defaults:
+      postType: QUESTION
+      audience: ALL
+    response_hint: 后端返回 Result<Long>（新帖 id），但不带审核状态；执行后必须回读 forum.list_posts?keyword=<标题> 拿 auditStatus（APPROVED / PENDING / REJECTED），回读没命中就说「状态未知，请去论坛核对」。title ≤200 字；postType 取 QUESTION（提问）/ SHARE（分享）/ DISCUSSION（讨论）；audience 取 ALL / COURSE
+
+  - name: forum.list_posts
+    description: 查看论坛帖子列表（可按关键词 / 类型 / 课程过滤），用于把"帖子标题"解析成 id 或回读刚发的帖
+    risk: R0
+    method: GET
+    path: /api/forum/posts
+    query: [page, size, postType, keyword, courseId]
+    defaults:
+      page: 1
+      size: 10
+    response_hint: Spring Page，列表在 data.content[]（不是 list），每条字段 id / authorId / title / auditStatus（APPROVED / PENDING / REJECTED）/ createTime / pinned；keyword 按标题模糊匹配
+
+  - name: forum.post_detail
+    description: 查看单个帖子的正文与评论列表（用于把「帖子标题」「评论内容」解析成真实 id）
+    risk: R0
+    method: GET
+    path: /api/forum/post/{id}
+    required: [id]
+    response_hint: 单帖对象，字段 id / title / content / auditStatus / pinned / authorName / comments[]（id / content / authorName / auditStatus / createTime）
+
+  - name: forum.comment
+    description: 在某个帖子下发表评论（内容会自动过内容风控，评论可能需要管理员审核后才显示）
+    risk: R2
+    method: POST
+    path: /api/forum/comment
+    body: [postId, content]
+    required: [postId, content]
+    response_hint: 无返回值；postId 先用 forum.list_posts 按标题查到，别猜；评论内容 ≤1000 字
+
+  - name: forum.like
+    description: 给某个帖子点赞 / 取消点赞（后端是 toggle：再点一次取消）
+    risk: R1
+    method: POST
+    path: /api/forum/post/{id}/like
+    required: [id]
+    response_hint: "返回 {liked: true/false}，表示操作后的点赞状态"
+
+  - name: forum.delete_post
+    description: 删除一个论坛帖子（管理员，或帖子作者本人；关联评论一并删除）
+    risk: R3
+    method: DELETE
+    path: /api/forum/post/{id}
+    required: [id]
+    response_hint: 无返回值；R3 两次确认 + 输入帖子标题；id 先用 forum.list_posts 按标题查到
+
+  - name: forum.delete_comment
+    description: 删除一条论坛评论（管理员，或评论作者本人）
+    risk: R3
+    method: DELETE
+    path: /api/forum/comment/{id}
+    required: [id]
+    response_hint: 无返回值；R3 两次确认 + 输入评论内容；id 先用 forum.post_detail 查到

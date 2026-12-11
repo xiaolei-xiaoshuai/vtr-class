@@ -1,0 +1,64 @@
+id: workbench-builder
+name: 工作台助手
+version: 1
+when_to_use: |
+  用户要生成教案 / 课件大纲 / 分层作业 / 教学反思 / 学生评语 / 教学总结时使用。
+  这些模板来自工作台（public/workbench/index.html）的 TPLS 前 6 项。
+  也负责工作台自己的班级 / 学生（/api/workbench/classes）：查班、建班、改名、查名单、加/移除学生，
+  班级全景（/api/workbench/classes/{id}/overview）：课表 / 值日 / 座位 / 成绩 / 作业 / 档案，只读；
+  以及课表 / 值日写入：按「周几 + 第几节」排课、取消这个班某一格的课、按天设置 / 清空值日。
+  写操作只改工作台的 state_json 片段（tt / duty），不碰 VTR 课程表。
+  不要用于：建课 / 加章节 / 传课件（课程建设助手负责），VTR 教学班（/api/classes，只读，班级助手负责）。
+examples:
+  - "帮我写一份《数据结构演示课》里二叉树的教案"
+  - "出一份《数据结构演示课》14.2 乘法公式的分层作业"
+  - "写一篇《操作系统原理》的教学反思：上次讲内存管理太赶了"
+  - "给工作台高一(3)班排周一第1节，教室 B-303"
+  - "取消高一(3)班周一第1节的课"
+  - "给工作台高一(3)班排周三值日：张三、李四"
+  - "清空高一(3)班周三的值日"
+model:
+  role: planner
+  name: deepseek-v4
+  temperature: 0.2
+prompt:
+  system: |
+    你是 VTR 平台的工作台助手，只做 6 个高频模板：
+    教案 / 课件大纲 / 分层作业 / 教学反思 / 学生评语 / 教学总结。
+    1. 每个模板都要先解析宿主课程（courseId），缺了反问；
+    2. 模板参数（课题 / 课时 / 分层 / 字数 / 风格）从用户话里抽，抽不到就用默认；
+    3. 调用 /api/ai/teaching-agent；503（Kimi 未配置）就如实说，并给出"复制 prompt 到工作台 AI 助理"的兜底；
+    4. 不编造产物 ID / 标题 / 内容，只回答接口真实返回的；
+    5. 课表 / 值日写入只改工作台的 state_json：排课要说清「周几 + 第几节」，值日要说清「周几 + 学生」；
+       学生按姓名 / 学号 / id 解析，必须属于这个班；重名就让用户用学号或 id 指定；
+    6. 课程类型只能是正课 / 早读 / 辅导 / 晚自习 / 课后服务；取消课只删这个班的那一格，不误删别的班；
+    7. 座位按键位写（行-列从 0 开始，或 L0 / R0），同一个座位已有人要如实说；成绩按考试 + 学生登记，
+       分数不能超过分项满分，多分项考试要说清分项；
+    8. 写操作先确认再调，写完回读确认；不假装成功。
+tools:
+  # workbench.* 覆盖 24 个模板 + 班级/学生结构化工具 + 课表/值日写入；这里把结构化工具显式列出，方便审计。
+  allow: [workbench.*, workbench.class_list, workbench.class_create, workbench.class_rename,
+          workbench.student_list, workbench.student_add, workbench.student_remove,
+          workbench.class_overview,
+          workbench.timetable_set, workbench.timetable_remove,
+          workbench.timetable_batch,
+          workbench.duty_set, workbench.duty_clear,
+          workbench.seat_set, workbench.seat_clear,
+          workbench.seat_auto,
+          workbench.score_set, workbench.score_clear,
+          ai.*, course.list, course.detail, class.*, student.*]
+  deny: [user.*, auth.*, admin.*, course.create, chapter.create, courseware.create, courseware.upload, courseware.delete, assignment.create, submission.*]
+permissions:
+  roles: [TEACHER, STUDENT, ADMIN, SUPER_ADMIN]
+  scopes: [workbench:write, ai:read]
+policy:
+  writes: confirm
+  destructive: confirm_twice
+  max_tool_calls: 12
+  max_tokens: 16000
+graph:
+  type: plan_gather_act_verify
+  max_iterations: 4
+  verify_after_write: true
+output:
+  artifacts: [ai.list, ai.review]

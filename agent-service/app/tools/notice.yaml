@@ -1,0 +1,44 @@
+agent: class-builder
+
+# 通知 / 公告 / 系统消息域：只读。
+# 注意两种东西在 VTR 里是两套数据，不要混：
+#   · 公告 notices：面向全校/全校教师/学生的公告板，已读状态（notice_read_record）后端未实现；
+#   · 系统消息 notifications：发给"我"个人的站内信（作业发布、考试发布等），有 isRead 和未读数。
+tools:
+  - name: notice.list
+    description: 查看已发布的校园公告 / 通知（按学校范围，分页；不含草稿和已撤回）
+    risk: R0
+    method: GET
+    path: /api/notices
+    query: [keyword, type, status, page, size]
+    defaults:
+      page: 1
+      size: 10
+      status: PUBLISHED
+    response_hint: 分页对象 list / total / page / size / totalPages / hasNext / hasPrevious；list 里字段 id / title / type / typeDescription / status / publishTime / expireTime / isTop / authorName / attachmentUrl
+
+  - name: notice.detail
+    description: 查看单条公告的正文与附件（读接口，但 VTR 会顺手把浏览量 +1）
+    risk: R0
+    method: GET
+    path: /api/notices/{id}
+    required: [id]
+    response_hint: 单条对象，字段 id / title / content / type / typeDescription / status / publishTime / expireTime / isTop / authorName / attachments[]
+
+  - name: notification.list
+    description: 查看发给我的系统消息（站内信），可按分类过滤或只看未读
+    risk: R0
+    method: GET
+    path: /api/notifications
+    query: [page, size, category, unreadOnly]
+    defaults:
+      page: 1
+      size: 20
+    response_hint: 分页对象 list / total / page / size；list 里字段 id / type / title / content / relatedId / isRead / createdAt / readAt；category 可选 assignment / exam / resource / forum / activity / system
+
+  - name: notification.unread
+    description: 查看我的系统消息未读条数
+    risk: R0
+    method: GET
+    path: /api/notifications/unread-count
+    response_hint: 一个整数（未读条数）

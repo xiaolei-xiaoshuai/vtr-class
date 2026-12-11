@@ -1,0 +1,82 @@
+agent: course-builder
+
+# 章节测验（/api/chapter-quizzes）：考试和章节测验在 VTR 里是同一张 chapter_quiz 表，
+# 用 assessmentType 区分（EXAM / QUIZ）。这里放章节测验的写操作、详情与主观题批阅。
+# 后端事实（已核对 ChapterQuizController）：
+#   · 列表必须 courseId + sectionId（exam.yaml 里的 quiz.list）；
+#   · 创建 / 编辑 / 发布 / 归档 / 删除都是 hasRole('TEACHER')，但只能动自己负责的课程；
+#   · 编辑 / 删除只允许 DRAFT；已发布要先归档，删除还要求没有任何作答记录；
+#   · 主观题批阅读 GET /review/pending?courseId=&sectionId=，写 POST /answers/{answerId}/review。
+tools:
+  - name: quiz.detail
+    description: 查看一场章节测验 / 考试（同一张表）的详情与题目
+    risk: R0
+    method: GET
+    path: /api/chapter-quizzes/{id}
+    required: [id]
+    response_hint: 单场对象，字段 id / courseId / chapter / sectionId / assessmentType / title / totalScore / durationMinutes / attemptLimit / startAt / status / questions[]
+
+  - name: quiz.create
+    description: 在某个课程小节下创建章节测验草稿（必须给 courseId + sectionId；组卷题目来自该小节题库）
+    risk: R2
+    method: POST
+    path: /api/chapter-quizzes
+    body: [courseId, sectionId, chapter, title, description, totalScore, durationMinutes, attemptLimit, startAt, shuffleQuestions, questions]
+    required: [courseId, sectionId, title]
+    defaults:
+      totalScore: 100
+      durationMinutes: 30
+      attemptLimit: 1
+    response_hint: 返回新测验 ID。questions 结构为 [{questionId, score}]；题目必须属于当前小节且已 PUBLISHED
+
+  - name: quiz.update
+    description: 修改一场章节测验草稿（标题 / 说明 / 总分 / 时长 / 次数 / 开始时间 / 题目）
+    risk: R2
+    method: PUT
+    path: /api/chapter-quizzes/{id}
+    # 后端 PUT 是整条覆盖：sectionId / chapter / questions 必须带上旧值，否则小节会被清空、卷子会被清空
+    body: [sectionId, chapter, title, description, totalScore, durationMinutes, attemptLimit, startAt, shuffleQuestions, questions]
+    required: [id, title]
+    response_hint: 无返回值；只有 DRAFT 能改，已发布会返回「已发布测验请先撤回后再编辑」
+
+  - name: quiz.publish
+    description: 发布一场章节测验草稿（会校验组卷题目都已 PUBLISHED）
+    risk: R2
+    method: POST
+    path: /api/chapter-quizzes/{id}/publish
+    required: [id]
+    response_hint: 无返回值；没有组卷或题目未发布会被后端拒绝
+
+  - name: quiz.archive
+    description: 归档一场章节测验（归档后学生端不再显示；需要课程负责人）
+    risk: R2
+    method: POST
+    path: /api/chapter-quizzes/{id}/archive
+    required: [id]
+    response_hint: 无返回值
+
+  - name: quiz.delete
+    description: 删除一场章节测验草稿（只有 DRAFT 且没有任何作答记录；破坏性，两次确认 + 输入测验标题）
+    risk: R3
+    method: DELETE
+    path: /api/chapter-quizzes/{id}
+    required: [id]
+    response_hint: 无返回值；已发布 / 有作答记录会被后端拒绝
+
+  - name: quiz.review_pending
+    description: 查看某门课待批改的主观题答卷（章节测验和考试共用；可按小节过滤）
+    risk: R0
+    method: GET
+    path: /api/chapter-quizzes/review/pending
+    query: [courseId, sectionId]
+    required: [courseId]
+    response_hint: 数组，字段 answerId / attemptId / quizId / quizTitle / questionId / questionTitle / stem / answer / studentId / maxScore / answeredAt
+
+  - name: quiz.review_answer
+    description: 给一条主观题答卷打分并写评语（章节测验 / 考试共用；分数不能超过该题满分）
+    risk: R2
+    method: POST
+    path: /api/chapter-quizzes/answers/{answerId}/review
+    body: [score, comment]
+    required: [answerId, score]
+    response_hint: 返回 {score, totalScore, reviewStatus, attemptStatus}；answerId 先用 quiz.review_pending 查到

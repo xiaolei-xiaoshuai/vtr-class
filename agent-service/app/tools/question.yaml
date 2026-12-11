@@ -1,0 +1,110 @@
+agent: course-builder
+
+# 题库题目级写操作：VTR LearningQuestion（/api/learning-resources/questions）。
+# 后端 LearningResourceController 三个端点全部 hasRole('TEACHER')，权限够用才接：
+#   · 新增 POST /api/learning-resources/questions（courseId 必须是"我负责的课程"，后端裁决）
+#   · 编辑 PUT /api/learning-resources/questions/{id}（只能改自己建的题，改完自动回到 PUBLISHED）
+#   · 删除 DELETE /api/learning-resources/questions/{id}（软删除 status=DELETED，历史引用保留）
+#   · 主观题待批改 GET /api/learning-resources/attempts/pending?courseId=
+#     与批阅 POST /api/learning-resources/attempts/{id}/review（body score）；
+#   · 题库文档解析 POST /questions/parse-document（只预览）与
+#     POST /questions/import-document（解析后批量落库，2026-12-02 新增）。
+# 管理员专属（2026-12-05 新增，单条工具用 agent: admin-builder 覆盖文件级 agent）：
+#   · 题目审核 POST /api/learning-resources/questions/{id}/review
+#     （body action=APPROVE → PUBLISHED，其余 → REJECTED；驳回必须带 remark）
+#   · 题目归档 POST /api/learning-resources/questions/{id}/archive（status=ARCHIVED）
+#     两个端点都是 hasAnyRole('ADMIN','SUPER_ADMIN')，教师 token 会被后端 403。
+# 没接的（诚实边界）：
+#   · 学生端答题 / 收藏（STUDENT 角色，走学生助手）。
+tools:
+  - name: question.create
+    description: 在某门课的题库里新增一道题（题目标题 + 题干 + 参考答案必填；题型 / 选项 / 解析 / 难度 / 知识点可选，直接落为 PUBLISHED）
+    risk: R2
+    method: POST
+    path: /api/learning-resources/questions
+    body: [courseId, title, stem, questionType, options, referenceAnswer, analysis, difficulty, knowledgePoint, chapter, sectionId]
+    required: [courseId, title, stem, referenceAnswer]
+    response_hint: 返回新题目 ID。courseId 是课程 id（先用 course.list 查到，别猜）；difficulty 1-5；选项是每行一个的字符串（A/B/C/D）
+
+  - name: question.update
+    description: 修改某道题的内容（题干 / 选项 / 参考答案 / 解析 / 难度 / 知识点）；只能改自己建的题，改完状态自动回到 PUBLISHED
+    risk: R2
+    method: PUT
+    path: /api/learning-resources/questions/{id}
+    body: [title, stem, questionType, options, referenceAnswer, analysis, difficulty, knowledgePoint]
+    required: [id, stem, referenceAnswer]
+    response_hint: 无返回值；改完会回读题库确认
+
+  - name: question.delete
+    description: 删除某道题（软删除：status=DELETED，作业 / 测验 / 答题记录里的历史引用不受影响）
+    risk: R3
+    method: DELETE
+    path: /api/learning-resources/questions/{id}
+    required: [id]
+    response_hint: 无返回值；R3 两次确认 + 输入题目名称；改完会回读题库确认它已不在列表里
+
+  - name: question.list
+    description: 查看某门课题库里的题目（只读；按 courseId 查，可按章节 / 小节过滤）
+    risk: R0
+    method: GET
+    path: /api/learning-resources/questions
+    query: [courseId, chapter, sectionId]
+    required: [courseId]
+    response_hint: 数组，字段 id / title / stem / questionType / options / difficulty / knowledgePoint / chapter / sectionId / status
+
+  - name: question.review_pending
+    description: 查看某门课待教师批改的主观题作答（题库练习，不是章节测验 / 考试）
+    risk: R0
+    method: GET
+    path: /api/learning-resources/attempts/pending
+    query: [courseId]
+    required: [courseId]
+    response_hint: 数组，字段 id（作答记录 id）/ questionId / title / stem / answer / studentId / nickname / submittedAt
+
+  - name: question.review_attempt
+    description: 给一道主观题的作答打分（0 到题目满分；题库练习批阅）
+    risk: R2
+    method: POST
+    path: /api/learning-resources/attempts/{id}/review
+    body: [score]
+    required: [id, score]
+    response_hint: 无返回值；score 是整数；作答记录 id 先用 question.review_pending 查到
+
+  - name: question.review
+    description: 审核题库里的题目（通过 = PUBLISHED，驳回 = REJECTED；管理员 / 超级管理员专属）
+    risk: R2
+    method: POST
+    path: /api/learning-resources/questions/{id}/review
+    body: [action, remark]
+    required: [id, action]
+    agent: admin-builder
+    response_hint: 无返回值；action 取 APPROVE / REJECT，驳回必须带 remark（原因）。id 先用 question.list 按课程题库查到
+
+  - name: question.archive
+    description: 归档题库里的题目（status=ARCHIVED，学生题库里不再出现；管理员 / 超级管理员专属）
+    risk: R2
+    method: POST
+    path: /api/learning-resources/questions/{id}/archive
+    required: [id]
+    agent: admin-builder
+    response_hint: 无返回值；id 先用 question.list 按课程题库查到；归档后想恢复可以再用审核通过（APPROVE）
+
+  - name: question.parse_document
+    description: 解析一份题库文档（PDF / DOCX / TXT / MD），先预览能识别出多少道题（不落库）
+    risk: R1
+    method: POST
+    path: /api/learning-resources/questions/parse-document
+    multipart: true
+    body: [courseId, sectionId, file]
+    required: [courseId, sectionId, file]
+    response_hint: 数组，每项字段 title / stem / options / referenceAnswer / analysis / questionType / difficulty / knowledgePoint；只预览，不入库
+
+  - name: question.import_document
+    description: 解析题库文档并批量导入课程题库（PDF / DOCX / TXT / MD；导入后题目直接 PUBLISHED）
+    risk: R2
+    method: POST
+    path: /api/learning-resources/questions/import-document
+    multipart: true
+    body: [courseId, sectionId, file]
+    required: [courseId, sectionId, file]
+    response_hint: "返回 {imported: n, questions: [...]}；课程必须是当前教师负责的课程，小节必须属于该课程"

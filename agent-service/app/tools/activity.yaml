@@ -1,0 +1,164 @@
+agent: activity-builder
+
+# 教研活动域：VTR 教研活动（/api/teaching-activities）。写走
+# activity.create / activity.update / activity.cancel / activity.archive。
+# 权限由 VTR 裁决（TEACHER 够用才接）：
+#   · 创建 / 编辑 / 取消 / 归档 → hasAnyRole('TEACHER', 'ADMIN', 'SUPER_ADMIN')，接；
+#   · 置顶 PUT /{id}/pinned → hasAnyRole('ADMIN', 'SUPER_ADMIN')，教师不够，不接（明说）；
+#   · 审核 PUT /{id}/review → ADMIN/SUPER_ADMIN，教师不够，不接（明说）。
+# 只读入口：activity.list（/api/teaching-activities）供解析「活动名 → id」用，R0。
+tools:
+  - name: activity.create
+    description: 创建一个教研活动（标题 / 内容 / 类型 / 活动时间必填；地点 / 时长 / 人数上限 / 课程 / 教学班可选）
+    risk: R2
+    method: POST
+    path: /api/teaching-activities
+    body: [title, content, type, activityTime, location, duration, maxParticipants, courseId, classroomId, registrationDeadline, coverUrl, organizerUnit, sponsor]
+    required: [title, content, type, activityTime]
+    response_hint: 返回新活动 ID。activityTime 是 ISO 时间（必须晚于当前时间）；type 是活动类型码（如 LECTURE / WORKSHOP）；courseId / classroomId 可先用 course.list / class.list 查到，别猜
+
+  - name: activity.update
+    description: 修改某个教研活动的标题 / 内容 / 类型 / 时间 / 地点 / 时长 / 人数上限（部分更新，只改传入的字段）
+    risk: R2
+    method: PUT
+    path: /api/teaching-activities/{id}
+    body: [title, content, type, activityTime, location, duration, maxParticipants, courseId, classroomId, registrationDeadline, coverUrl, organizerUnit, sponsor]
+    required: [id]
+    response_hint: 无返回值；改完会回读 activity.list 确认。id 是活动 id（先用 activity.list 查到，别猜）
+
+  - name: activity.cancel
+    description: 取消一个教研活动（创建者 / 管理员可操作；取消后不再开放报名）
+    risk: R3
+    method: POST
+    path: /api/teaching-activities/{id}/cancel
+    query: [reason]
+    required: [id]
+    response_hint: 无返回值；R3 两次确认 + 输入活动标题；取消原因 reason 可选。改完会回读 activity.list 确认状态
+
+  - name: activity.archive
+    description: 归档一个「已结束待归档」的教研活动（状态变 COMPLETED，记录保留）；没结束的活动后端会拒绝，要停活动请用取消
+    risk: R2
+    method: POST
+    path: /api/teaching-activities/{id}/archive
+    required: [id]
+    response_hint: 无返回值；只有 ENDED_PENDING_ARCHIVE 状态能归档（归档后变 COMPLETED），其它状态后端报「活动必须处于待归档状态」
+
+  - name: activity.list
+    description: 查看教研活动列表（只读；可看我自己创建的 / 我参与的 / 按状态 / 关键字过滤）
+    risk: R0
+    method: GET
+    path: /api/teaching-activities
+    query: [page, size, status, type, keyword, myCreated, myParticipation]
+    defaults:
+      page: 1
+      size: 20
+    response_hint: 分页对象，list 里字段 id / title / type / typeName / status / statusName / activityTime / location / organizer
+
+  - name: activity.detail
+    description: 查看某个教研活动的详情（组织信息、时间、地点、报名情况、讨论数）
+    risk: R0
+    method: GET
+    path: /api/teaching-activities/{id}
+    required: [id]
+    response_hint: 返回活动详情对象；讨论数 / 报名情况看 response_hint，要单独看签到统计用 activity.checkin_stats
+
+  - name: activity.join
+    description: 报名 / 参与一个教研活动（登录用户即可）
+    risk: R1
+    method: POST
+    path: /api/teaching-activities/{id}/join
+    triggers:
+      - 我要报名这个活动
+      - 报名教研研讨会
+      - 报名参加活动
+      - 我要参与这场教研活动
+    clarify:
+      id: "要报名哪个活动？先告诉我活动 id（可用 activity.list 查）；想退报名用 activity.leave"
+    required: [id]
+    response_hint: 无返回值；报名成功。id 是活动 id（先用 activity.list 查到，别猜）。想退报名用 activity.leave
+
+  - name: activity.leave
+    description: 取消报名 / 退出一个已参与的教研活动（登录用户即可）
+    risk: R2
+    method: DELETE
+    path: /api/teaching-activities/{id}/join
+    required: [id]
+    response_hint: 无返回值；退报名成功。id 是活动 id（先用 activity.list 查到，别猜）
+
+  - name: activity.checkin
+    description: 给一个教研活动的自己签到（登录用户；活动进行中才有效）
+    risk: R1
+    method: POST
+    path: /api/teaching-activities/{id}/checkin
+    required: [id]
+    response_hint: 无返回值；签到成功。id 是活动 id（先用 activity.list 查到，别猜）。要看签到人数用 activity.checkin_stats
+
+  - name: activity.checkin_stats
+    description: 查看一个教研活动的签到统计（只读；已签到数 / 应签到数 / 签到名单）
+    risk: R0
+    method: GET
+    path: /api/teaching-activities/{id}/checkin-stats
+    required: [id]
+    response_hint: 返回签到统计对象；id 是活动 id（先用 activity.list 查到，别猜）
+
+  - name: activity.feedback
+    description: 给一个教研活动提交反馈 / 评价（登录用户；feedback 反馈文本必填，rating 评分 1-5 必填）
+    risk: R1
+    method: POST
+    path: /api/teaching-activities/{id}/feedback
+    triggers:
+      - 给活动写反馈
+      - 给教研活动提交反馈
+      - 给活动评价打分
+      - 提交活动反馈
+      - 反馈这个活动
+    clarify:
+      feedback: "要给哪个活动写反馈？先告诉我活动 id（可用 activity.list 查）；反馈内容写什么？评分几分（1-5）？"
+    query: [feedback, rating]
+    required: [id, feedback, rating]
+    response_hint: 无返回值；反馈提交成功。feedback 是反馈文本，rating 是 1-5 评分（必填）。id 是活动 id（先用 activity.list 查到，别猜）
+
+  - name: activity.discuss
+    description: 在某个教研活动的讨论区发一条评论（教师及以上；content 必填，可带 parentId 做楼层回复）
+    risk: R2
+    method: POST
+    path: /api/teaching-activities/discussions
+    triggers:
+      - 给活动评论区发表
+      - 在教研活动讨论区发评论
+      - 给活动追问
+      - 给活动讨论区发帖
+      - 回复某条活动评论
+    clarify:
+      content: "要给哪个活动的评论区发表？先告诉我活动 id（activityId，可用 activity.list 查）；评论内容写什么？"
+    body: [activityId, content, parentId]
+    required: [activityId, content]
+    response_hint: 返回新评论 ID。content 是评论文本（≤5000 字），parentId 是父评论 id（楼层回复用，可选）。activityId 是活动 id（先用 activity.list 查到，别猜）
+
+  - name: activity.discussion_list
+    description: 查看某个教研活动讨论区的评论列表（只读；分页）
+    risk: R0
+    method: GET
+    path: /api/teaching-activities/{id}/discussions
+    query: [page, size]
+    defaults:
+      page: 1
+      size: 20
+    required: [id]
+    response_hint: 分页对象；id 是活动 id（先用 activity.list 查到，别猜）
+
+  - name: activity.like_discussion
+    description: 给一条教研活动讨论点赞（登录用户；一次性，重复点赞后端会报错；没有取消点赞）
+    risk: R1
+    method: POST
+    path: /api/teaching-activities/discussions/{id}/like
+    required: [id]
+    response_hint: 无返回值；id 是讨论 id（先用 activity.discussion_list 查到，别猜）；重复点赞后端返回「您已经点赞过该评论」
+
+  - name: activity.delete_discussion
+    description: 删除一条教研活动讨论（作者本人或管理员；软删除，点赞记录不会清理）
+    risk: R3
+    method: DELETE
+    path: /api/teaching-activities/discussions/{id}
+    required: [id]
+    response_hint: 无返回值；id 是讨论 id；R3 两次确认，确认名用讨论内容前 20 字；软删除后点赞记录可能仍在

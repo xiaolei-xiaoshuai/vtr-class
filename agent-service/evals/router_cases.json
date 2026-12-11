@@ -1,0 +1,2046 @@
+{
+  "version": 1,
+  "updated": "2026-12-05",
+  "note": "路由回归语料：只校验 kind / tool（以及少量 args 关键字段），不依赖 VTR 服务。新增能力时先加用例再改规则。",
+  "cases": [
+    {
+      "id": "course-list",
+      "input": "现在有哪些课程",
+      "expect": {
+        "kind": "action",
+        "tool": "course.list"
+      }
+    },
+    {
+      "id": "course-create",
+      "input": "帮我建一门《编译原理》",
+      "expect": {
+        "kind": "action",
+        "tool": "course.create",
+        "args": {
+          "courseName": "编译原理"
+        }
+      }
+    },
+    {
+      "id": "chapter-list",
+      "input": "把《操作系统原理》的章节都看一下",
+      "expect": {
+        "kind": "action",
+        "tool": "chapter.list"
+      }
+    },
+    {
+      "id": "chapter-create",
+      "input": "在《操作系统原理》下面加一章：内存管理",
+      "expect": {
+        "kind": "action",
+        "tool": "chapter.create"
+      }
+    },
+    {
+      "id": "courseware-create",
+      "input": "在《数据结构演示课》下加课件《第3章讲义.pdf》",
+      "expect": {
+        "kind": "action",
+        "tool": "courseware.create"
+      }
+    },
+    {
+      "id": "courseware-delete",
+      "input": "删掉《数据结构演示课》里的《第1章讲义.pdf》",
+      "expect": {
+        "kind": "action",
+        "tool": "courseware.delete",
+        "args": {
+          "courseName": "数据结构演示课",
+          "coursewareTitle": "第1章讲义.pdf"
+        }
+      }
+    },
+    {
+      "id": "courseware-delete-clarify",
+      "input": "删掉《第1章讲义》",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "class-list",
+      "input": "我有哪些教学班",
+      "expect": {
+        "kind": "action",
+        "tool": "class.list"
+      }
+    },
+    {
+      "id": "class-students",
+      "input": "数据结构演示课那个班的学生名单",
+      "expect": {
+        "kind": "action",
+        "tool": "class.students"
+      }
+    },
+    {
+      "id": "student-list",
+      "input": "我名下有哪些学生",
+      "expect": {
+        "kind": "action",
+        "tool": "student.list"
+      }
+    },
+    {
+      "id": "assignment-list",
+      "input": "我布置了哪些作业",
+      "expect": {
+        "kind": "action",
+        "tool": "assignment.list"
+      }
+    },
+    {
+      "id": "assignment-submissions",
+      "input": "作业《实验一》交了多少人，谁还没交",
+      "expect": {
+        "kind": "action",
+        "tool": "assignment.submissions",
+        "args": {
+          "assignmentTitle": "实验一"
+        }
+      }
+    },
+    {
+      "id": "assignment-submissions-course",
+      "input": "关于作业提交的正确率统计",
+      "expect": {
+        "kind": "action",
+        "tool": "assignment.submissions"
+      }
+    },
+    {
+      "id": "assignment-review",
+      "input": "批改作业《实验一》里张三的提交，给 88 分，评语：思路清晰",
+      "expect": {
+        "kind": "action",
+        "tool": "assignment.review",
+        "args": {
+          "assignmentTitle": "实验一",
+          "studentName": "张三",
+          "score": 88,
+          "comment": "思路清晰"
+        }
+      }
+    },
+    {
+      "id": "assignment-review-score-only",
+      "input": "给张三的提交打 90 分",
+      "expect": {
+        "kind": "action",
+        "tool": "assignment.review",
+        "args": {
+          "studentName": "张三",
+          "score": 90
+        }
+      }
+    },
+    {
+      "id": "assignment-title-noise",
+      "input": "作业《P10批改演示作业》的成绩",
+      "expect": {
+        "kind": "action",
+        "tool": "assignment.submissions",
+        "args": {
+          "assignmentTitle": "P10批改演示作业"
+        }
+      }
+    },
+    {
+      "id": "assignment-review-rules-not-action",
+      "input": "《P10批改演示作业》的评分标准是什么",
+      "expect": {
+        "not_tool": "assignment.review"
+      }
+    },
+    {
+      "id": "assignment-review-progress",
+      "input": "作业批改进度",
+      "expect": {
+        "kind": "action",
+        "tool": "assignment.submissions"
+      }
+    },
+    {
+      "id": "assignment-review-two-titles",
+      "input": "在《数据结构演示课》里批改作业《实验一》，给张三 88 分",
+      "expect": {
+        "kind": "action",
+        "tool": "assignment.review",
+        "args": {
+          "assignmentTitle": "实验一",
+          "studentName": "张三",
+          "score": 88
+        }
+      }
+    },
+    {
+      "id": "assignment-review-clarify-student",
+      "input": "帮我批改作业",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "assignment-review-clarify-score",
+      "input": "批改作业《实验一》里张三的提交",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "assignment-review-not-workbench-template",
+      "input": "给《数据结构演示课》的学生写评语",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.comments"
+      }
+    },
+    {
+      "id": "assignment-workbench-overview-not-stolen",
+      "input": "工作台高一(3)班作业交了多少",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.class_overview"
+      }
+    },
+    {
+      "id": "assignment-student-submit-unsupported",
+      "input": "学生交作业",
+      "expect": {
+        "kind": "help"
+      }
+    },
+    {
+      "id": "assignment-create",
+      "input": "在《数据结构演示课》的 1 班布置作业《实验一》，下周五截止",
+      "expect": {
+        "kind": "action",
+        "tool": "assignment.create"
+      }
+    },
+    {
+      "id": "assignment-clarify-deadline",
+      "input": "在《数据结构演示课》的 1 班布置作业《实验二》",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "workbench-lesson-plan",
+      "input": "帮我写《数据结构演示课》的教案",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.lesson_plan"
+      }
+    },
+    {
+      "id": "workbench-ppt",
+      "input": "出一份《操作系统原理》的课件大纲",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.ppt_outline"
+      }
+    },
+    {
+      "id": "workbench-homework-beats-assignment",
+      "input": "出一份《数据结构演示课》的二叉树分层作业",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.homework"
+      }
+    },
+    {
+      "id": "workbench-reflection",
+      "input": "写一篇《操作系统原理》的教学反思：讲内存管理太赶",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.reflection"
+      }
+    },
+    {
+      "id": "workbench-summary",
+      "input": "帮我写《数据结构演示课》的教学总结",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.summary"
+      }
+    },
+    {
+      "id": "workbench-comments",
+      "input": "给《操作系统原理》的学生写评语",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.comments"
+      }
+    },
+    {
+      "id": "workbench-missing-course",
+      "input": "帮我写一份教案",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "ai-list",
+      "input": "《数据结构演示课》下有哪些 AI 产物",
+      "expect": {
+        "kind": "action",
+        "tool": "ai.list"
+      }
+    },
+    {
+      "id": "ai-retrieve",
+      "input": "检索《数据结构演示课》里关于二叉树的讲解",
+      "expect": {
+        "kind": "action",
+        "tool": "ai.retrieve",
+        "args": {
+          "query": "二叉树"
+        }
+      }
+    },
+    {
+      "id": "ai-retrieve-memory",
+      "input": "查教材《操作系统原理》里内存管理的片段",
+      "expect": {
+        "kind": "action",
+        "tool": "ai.retrieve",
+        "args": {
+          "query": "内存管理"
+        }
+      }
+    },
+    {
+      "id": "ai-retrieve-missing-course",
+      "input": "检索一下二叉树",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "help-submission",
+      "input": "提交作业",
+      "expect": {
+        "kind": "help"
+      }
+    },
+    {
+      "id": "help-grade",
+      "input": "作业成绩怎么样",
+      "expect": {
+        "kind": "action",
+        "tool": "assignment.submissions"
+      }
+    },
+    {
+      "id": "help-create-class",
+      "input": "帮我建一个教学班",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "workbench-unhandled-template",
+      "input": "帮我做一份调座位方案",
+      "expect": {
+        "kind": "help"
+      },
+      "note": "这两句是明确没接的能力，第二段路由前会先给具体说明"
+    },
+    {
+      "id": "workbench-shuoke",
+      "input": "帮我写《数据结构演示课》的说课稿，10 分钟",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.shuoke"
+      }
+    },
+    {
+      "id": "workbench-review",
+      "input": "帮我设计《数据结构演示课》的单元复习课",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.review"
+      }
+    },
+    {
+      "id": "workbench-report",
+      "input": "帮我写《数据结构演示课》的试卷分析报告",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.report"
+      }
+    },
+    {
+      "id": "workbench-jiangping",
+      "input": "帮我设计《数据结构演示课》的试卷讲评课",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.jiangping"
+      }
+    },
+    {
+      "id": "workbench-fudao",
+      "input": "帮我做《数据结构演示课》的临界生辅导计划，4 周",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.fudao"
+      }
+    },
+    {
+      "id": "workbench-parent",
+      "input": "帮我给《数据结构演示课》的学生家长写微信消息，事由：作业问题",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.parent"
+      }
+    },
+    {
+      "id": "workbench-notice",
+      "input": "帮我写一条《数据结构演示课》的学科通知：下周三单元测",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.notice"
+      }
+    },
+    {
+      "id": "workbench-praise",
+      "input": "帮我给《数据结构演示课》进步的同学写表扬语",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.praise"
+      }
+    },
+    {
+      "id": "workbench-banhui",
+      "input": "帮我设计一节主题班会：期中考试后的反思与调整",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.banhui"
+      }
+    },
+    {
+      "id": "workbench-hr-comments",
+      "input": "帮我写期末评语",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.hr_comments"
+      }
+    },
+    {
+      "id": "workbench-hr-parent",
+      "input": "帮我给家长写微信消息（班主任），事由：成绩波动",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.hr_parent"
+      }
+    },
+    {
+      "id": "workbench-talk",
+      "input": "帮我准备和学生的谈心谈话：最近和同学闹矛盾",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.talk"
+      }
+    },
+    {
+      "id": "workbench-hr-notice",
+      "input": "帮我写一条家长群通知：周五下午秋游",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.hr_notice"
+      }
+    },
+    {
+      "id": "workbench-pmeeting",
+      "input": "帮我写家长会发言稿，15 分钟",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.pmeeting"
+      }
+    },
+    {
+      "id": "workbench-hr-report",
+      "input": "帮我写班级的全科成绩分析",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.hr_report"
+      }
+    },
+    {
+      "id": "workbench-activity",
+      "input": "帮我写一份班级活动策划：秋季趣味运动会",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.activity"
+      }
+    },
+    {
+      "id": "workbench-birthday",
+      "input": "帮我写一段生日祝福（温暖）",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.birthday"
+      }
+    },
+    {
+      "id": "workbench-hr-summary",
+      "input": "帮我写班主任工作总结",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.hr_summary"
+      }
+    },
+    {
+      "id": "stage2-clarify",
+      "input": "帮我排一下值日表",
+      "expect": {
+        "kind": "help"
+      },
+      "note": "这两句是明确没接的能力，第二段路由前会先给具体说明"
+    },
+    {
+      "id": "stage2-help",
+      "input": "今天天气怎么样",
+      "expect": {
+        "kind": "help"
+      }
+    },
+    {
+      "id": "stage2-ambiguous-notice",
+      "input": "帮我写个通知",
+      "expect": {
+        "kind": "clarify"
+      },
+      "note": "没给课程名 → 第二段给候选并反问"
+    },
+    {
+      "id": "notify-unread-list",
+      "input": "我有哪些没读的通知",
+      "expect": {
+        "kind": "action",
+        "tool": "notification.list",
+        "args": {
+          "unreadOnly": true
+        }
+      }
+    },
+    {
+      "id": "notify-my-messages",
+      "input": "看看我的消息",
+      "expect": {
+        "kind": "action",
+        "tool": "notification.list"
+      }
+    },
+    {
+      "id": "notify-new",
+      "input": "有没有新的通知",
+      "expect": {
+        "kind": "action",
+        "tool": "notification.list",
+        "args": {
+          "unreadOnly": true
+        }
+      }
+    },
+    {
+      "id": "notify-unread-count",
+      "input": "我有几条未读消息",
+      "expect": {
+        "kind": "action",
+        "tool": "notification.unread"
+      }
+    },
+    {
+      "id": "notice-announcement-list",
+      "input": "看看学校的公告",
+      "expect": {
+        "kind": "action",
+        "tool": "notice.list"
+      }
+    },
+    {
+      "id": "notice-detail-needs-id",
+      "input": "公告详情",
+      "expect": {
+        "kind": "clarify"
+      },
+      "note": "公告详情接口要 id，口述拿不到 → 先列公告列表"
+    },
+    {
+      "id": "exam-list-by-course",
+      "input": "《数据结构演示课》有哪些考试",
+      "expect": {
+        "kind": "action",
+        "tool": "exam.list",
+        "args": {
+          "courseName": "数据结构演示课"
+        }
+      }
+    },
+    {
+      "id": "exam-results",
+      "input": "《数据结构演示课》的考试成绩统计",
+      "expect": {
+        "kind": "action",
+        "tool": "exam.results",
+        "args": {
+          "courseName": "数据结构演示课"
+        }
+      }
+    },
+    {
+      "id": "exam-results-pass-rate",
+      "input": "《数据结构演示课》的及格率",
+      "expect": {
+        "kind": "action",
+        "tool": "exam.results"
+      }
+    },
+    {
+      "id": "exam-results-score-rate",
+      "input": "《数据结构演示课》的得分率",
+      "expect": {
+        "kind": "action",
+        "tool": "exam.results"
+      }
+    },
+    {
+      "id": "exam-results-average",
+      "input": "《数据结构演示课》的考试平均分",
+      "expect": {
+        "kind": "action",
+        "tool": "exam.results"
+      }
+    },
+    {
+      "id": "exam-results-min",
+      "input": "《数据结构演示课》的最低分",
+      "expect": {
+        "kind": "action",
+        "tool": "exam.results"
+      }
+    },
+    {
+      "id": "exam-results-with-title",
+      "input": "《数据结构演示课》的期中考试谁考得最好",
+      "expect": {
+        "kind": "action",
+        "tool": "exam.results",
+        "args": {
+          "courseName": "数据结构演示课",
+          "examTitle": "期中考试"
+        }
+      }
+    },
+    {
+      "id": "exam-list-not-stolen",
+      "input": "《数据结构演示课》有哪些考试",
+      "expect": {
+        "kind": "action",
+        "tool": "exam.list"
+      }
+    },
+    {
+      "id": "exam-results-clarify-no-course",
+      "input": "考试平均分",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "exam-results-workbench-not-stolen",
+      "input": "工作台高一(3)班的考试成绩",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.class_overview"
+      }
+    },
+    {
+      "id": "exam-results-assignment-not-stolen",
+      "input": "关于作业提交的正确率统计",
+      "expect": {
+        "kind": "action",
+        "tool": "assignment.submissions"
+      }
+    },
+    {
+      "id": "exam-schedule-needs-course",
+      "input": "这门课的考试安排",
+      "expect": {
+        "kind": "clarify"
+      },
+      "note": "指代词不是课程名 → 反问，不编 courseId"
+    },
+    {
+      "id": "exam-query-needs-course",
+      "input": "查一下考试",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "quiz-needs-section",
+      "input": "这门课有章节测验吗",
+      "expect": {
+        "kind": "clarify"
+      },
+      "note": "章节测验接口 sectionId 必填，缺小节就反问"
+    },
+    {
+      "id": "quiz-needs-section-with-course",
+      "input": "《数据结构演示课》有章节测验吗",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "quiz-chapter-test-not-chapter-create",
+      "input": "章节测试",
+      "expect": {
+        "kind": "clarify"
+      },
+      "note": "「测试/测验」不能被当成建章节"
+    },
+    {
+      "id": "notice-write-not-supported",
+      "input": "给我发个通知",
+      "expect": {
+        "kind": "help"
+      },
+      "note": "发通知仍是未开通能力，不能被只读通知规则吞掉"
+    },
+    {
+      "id": "exam-analysis-still-workbench",
+      "input": "《数据结构演示课》的考试分析",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.report"
+      },
+      "note": "「考试分析」是工作台模板，不能被 exam.list 抢走"
+    },
+    {
+      "id": "exam-write-not-supported",
+      "input": "帮我发布考试",
+      "expect": {
+        "kind": "clarify"
+      },
+      "note": "发布考试已经能接（exam.publish）：缺课程名时反问，不再说没接"
+    },
+    {
+      "id": "wb_01",
+      "input": "我在工作台有哪些班",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.class_list"
+      }
+    },
+    {
+      "id": "wb_02",
+      "input": "工作台里有几个班",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.class_list"
+      }
+    },
+    {
+      "id": "wb_03",
+      "input": "在工作台建一个班叫高一三班",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.class_create",
+        "args": {
+          "name": "高一三班"
+        }
+      }
+    },
+    {
+      "id": "wb_04",
+      "input": "工作台的高一三班有多少人",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.student_list"
+      }
+    },
+    {
+      "id": "wb_06",
+      "input": "给工作台的高一三班加个学生叫李雷",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.student_add",
+        "args": {
+          "className": "高一三班"
+        }
+      }
+    },
+    {
+      "id": "wb_05",
+      "input": "看看工作台高一三班的学生名单",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.student_list"
+      }
+    },
+    {
+      "id": "wb_ov_01",
+      "input": "工作台高一三班的课表",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.class_overview",
+        "args": {
+          "className": "高一三班"
+        }
+      }
+    },
+    {
+      "id": "wb_ov_02",
+      "input": "工作台高一(3)班这周的值日怎么排的",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.class_overview"
+      }
+    },
+    {
+      "id": "wb_ov_03",
+      "input": "看看工作台高一(3)班的座位",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.class_overview"
+      }
+    },
+    {
+      "id": "wb_ov_04",
+      "input": "工作台高一(3)班的考试成绩",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.class_overview"
+      }
+    },
+    {
+      "id": "wb_ov_05",
+      "input": "工作台高一(3)班的作业情况",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.class_overview"
+      }
+    },
+    {
+      "id": "wb_ov_06",
+      "input": "工作台高一(3)班的学生档案",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.class_overview"
+      }
+    },
+    {
+      "id": "wb_ov_07",
+      "input": "工作台的课表",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "wb_ov_08",
+      "input": "给工作台高一(3)班布置作业",
+      "expect": {
+        "not_tool": "workbench.class_overview"
+      }
+    },
+    {
+      "id": "wb_ov_09",
+      "input": "工作台的P9联调演示班这周的课表",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.class_overview",
+        "args": {
+          "className": "P9联调演示班"
+        }
+      }
+    },
+    {
+      "id": "wb_ov_10",
+      "input": "工作台P9联调演示班的学生名单",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.student_list",
+        "args": {
+          "className": "P9联调演示班"
+        }
+      }
+    },
+    {
+      "id": "wb_ov_11",
+      "input": "给工作台的P9全景演示班加个学生叫丁一",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.student_add",
+        "args": {
+          "name": "丁一"
+        }
+      }
+    },
+    {
+      "id": "wb_ov_12",
+      "input": "把工作台P9全景演示班的学生丁一移除",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.student_remove"
+      }
+    },
+    {
+      "id": "wb_ov_13",
+      "input": "工作台P9全景演示班的学生名单",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.student_list"
+      }
+    },
+    {
+      "id": "wb_ov_14",
+      "input": "工作台P9全景演示班的学生成绩",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.class_overview"
+      }
+    },
+    {
+      "id": "wb_ov_15",
+      "input": "把工作台高一三班的学生李雷同学移除",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.student_remove",
+        "args": {
+          "studentName": "李雷"
+        }
+      }
+    },
+    {
+      "id": "course-archive",
+      "input": "归档课程《数据结构演示课》",
+      "expect": {
+        "kind": "action",
+        "tool": "course.archive",
+        "args": {
+          "courseName": "数据结构演示课"
+        }
+      }
+    },
+    {
+      "id": "course-restore",
+      "input": "恢复课程《数据结构演示课》",
+      "expect": {
+        "kind": "action",
+        "tool": "course.restore",
+        "args": {
+          "courseName": "数据结构演示课"
+        }
+      }
+    },
+    {
+      "id": "class-restore",
+      "input": "恢复《数据结构演示课》的 1 班",
+      "expect": {
+        "kind": "action",
+        "tool": "class.restore",
+        "args": {
+          "className": "数据结构演示课 1 班"
+        }
+      }
+    },
+    {
+      "id": "assignment-remind-cui",
+      "input": "催一下作业《实验一》",
+      "expect": {
+        "kind": "action",
+        "tool": "assignment.remind",
+        "args": {
+          "assignmentTitle": "实验一"
+        }
+      }
+    },
+    {
+      "id": "course-archive-no-keyword",
+      "input": "把《数据结构演示课》归档",
+      "expect": {
+        "kind": "action",
+        "tool": "course.archive",
+        "args": {
+          "courseName": "数据结构演示课"
+        }
+      }
+    },
+    {
+      "id": "chapter-archive-unsupported",
+      "input": "归档章节《第一章》",
+      "expect": {
+        "kind": "help"
+      }
+    },
+    {
+      "id": "exam-archive-needs-course",
+      "input": "归档考试《期中考试》",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "exam-archive-action",
+      "input": "归档《数据结构演示课》的考试《期中考试》",
+      "expect": {
+        "kind": "action",
+        "tool": "exam.archive",
+        "args": {
+          "courseName": "数据结构演示课",
+          "examTitle": "期中考试"
+        }
+      }
+    },
+    {
+      "id": "exam-restore-unsupported",
+      "input": "恢复考试《期中考试》",
+      "expect": {
+        "kind": "help"
+      }
+    },
+    {
+      "id": "course-manage-list",
+      "input": "我管理的课程",
+      "expect": {
+        "kind": "action",
+        "tool": "course.manage_list"
+      }
+    },
+    {
+      "id": "course-manage-archived",
+      "input": "已归档的课程有哪些",
+      "expect": {
+        "kind": "action",
+        "tool": "course.manage_list",
+        "args": {
+          "status": "ARCHIVED"
+        }
+      }
+    },
+    {
+      "id": "course-status-question",
+      "input": "《数据结构演示课》归档了吗",
+      "expect": {
+        "kind": "action",
+        "tool": "course.manage_list",
+        "args": {
+          "keyword": "数据结构演示课"
+        }
+      }
+    },
+    {
+      "id": "course-archive-how-to",
+      "input": "怎么归档课程《数据结构演示课》",
+      "expect": {
+        "kind": "help"
+      }
+    },
+    {
+      "id": "course-manage-archived-view",
+      "input": "查看归档课程",
+      "expect": {
+        "kind": "action",
+        "tool": "course.manage_list",
+        "args": {
+          "status": "ARCHIVED"
+        }
+      }
+    },
+    {
+      "id": "class-list-archived-view",
+      "input": "查看已归档教学班",
+      "expect": {
+        "kind": "action",
+        "tool": "class.list",
+        "args": {
+          "status": "ARCHIVED"
+        }
+      }
+    },
+    {
+      "id": "delete-course-points-to-archive",
+      "input": "删除课程",
+      "expect": {
+        "kind": "help"
+      }
+    },
+    {
+      "id": "remove-student-without-class",
+      "input": "移除学生",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "notice-create-admin-only",
+      "input": "发通知《明天停课》：明天全天停课",
+      "expect": {
+        "kind": "action",
+        "tool": "notice.create",
+        "args": {
+          "title": "明天停课"
+        }
+      }
+    },
+    {
+      "id": "p1-1-activity-join-clarify",
+      "input": "帮我报名这个活动",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "p1-1-activity-join-with-title",
+      "input": "帮我报名《教学创新工作坊》",
+      "expect": {
+        "kind": "action",
+        "tool": "activity.join"
+      }
+    },
+    {
+      "id": "p1-1-activity-checkin-clarify",
+      "input": "帮我签到这个活动",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "p1-1-activity-checkin-with-title",
+      "input": "签到《教学创新工作坊》",
+      "expect": {
+        "kind": "action",
+        "tool": "activity.checkin"
+      }
+    },
+    {
+      "id": "p1-1-activity-leave-help",
+      "input": "取消报名，不去了",
+      "expect": {
+        "kind": "help"
+      }
+    },
+    {
+      "id": "p1-1-activity-leave-with-title",
+      "input": "取消报名《教学创新工作坊》",
+      "expect": {
+        "kind": "action",
+        "tool": "activity.leave"
+      }
+    },
+    {
+      "id": "p1-1-activity-feedback-clarify",
+      "input": "给这个活动提个反馈，说课程内容很棒",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "p1-1-activity-feedback-with-title",
+      "input": "给《教学创新工作坊》提个反馈：课程内容很棒，打 5 分",
+      "expect": {
+        "kind": "action",
+        "tool": "activity.feedback"
+      }
+    },
+    {
+      "id": "p1-1-activity-discuss-help",
+      "input": "在这个活动下面发个讨论：大家觉得怎么样",
+      "expect": {
+        "kind": "help"
+      }
+    },
+    {
+      "id": "p1-1-activity-discuss-with-title",
+      "input": "在《教学创新工作坊》下面发个讨论：大家觉得怎么样",
+      "expect": {
+        "kind": "action",
+        "tool": "activity.discuss"
+      }
+    },
+    {
+      "id": "p1-1-activity-discussion-list-help",
+      "input": "看看这个活动的讨论区有什么",
+      "expect": {
+        "kind": "help"
+      }
+    },
+    {
+      "id": "p1-1-activity-discussion-list-with-title",
+      "input": "看看《教学创新工作坊》的讨论区",
+      "expect": {
+        "kind": "action",
+        "tool": "activity.discussion_list"
+      }
+    },
+    {
+      "id": "p1-1-activity-detail",
+      "input": "看看教研活动《秋季公开课研讨》的详情",
+      "expect": {
+        "kind": "action",
+        "tool": "activity.detail"
+      },
+      "note": "标题里的「开」不能被当成创建动词"
+    },
+    {
+      "id": "p1-1-activity-checkin-stats",
+      "input": "看看教研活动《秋季公开课研讨》的签到统计",
+      "expect": {
+        "kind": "action",
+        "tool": "activity.checkin_stats"
+      },
+      "note": "「签到统计」是只读，不能路由成 activity.checkin"
+    },
+    {
+      "id": "p1-1-activity-signup-info",
+      "input": "看看教研活动《秋季公开课研讨》的报名情况",
+      "expect": {
+        "kind": "action",
+        "tool": "activity.detail"
+      },
+      "note": "「报名情况」是只读，不能路由成 activity.join"
+    },
+    {
+      "id": "p1-2-research-list",
+      "input": "看看教研成果列表",
+      "expect": {
+        "kind": "clarify"
+      },
+      "note": "成果挂在任务下，没有全局列表；缺任务名要反问"
+    },
+    {
+      "id": "p1-2-research-review-list",
+      "input": "有哪些教研成果评审",
+      "expect": {
+        "kind": "clarify"
+      },
+      "note": "没有全局待评审列表；缺任务名要反问"
+    },
+    {
+      "id": "p1-2-research-submissions",
+      "input": "看看教研任务《集体备课》的成果",
+      "expect": {
+        "kind": "action",
+        "tool": "research.submissions"
+      }
+    },
+    {
+      "id": "p1-2-research-review",
+      "input": "通过教研任务《集体备课》的成果 12",
+      "expect": {
+        "kind": "action",
+        "tool": "research.review_result"
+      }
+    },
+    {
+      "id": "p1-2-research-review-needs-id",
+      "input": "给这个教研成果写评审意见",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "p1-5-class-import-needs-file",
+      "input": "把名单导入教学班",
+      "expect": {
+        "kind": "clarify"
+      },
+      "note": "后端不收文件，也没有班名 → 反问班名 / 学号"
+    },
+    {
+      "id": "p1-5-class-import-by-numbers",
+      "input": "把学号 2024001、2024002 导入高一（1）班",
+      "expect": {
+        "kind": "action",
+        "tool": "class.add_students"
+      }
+    },
+    {
+      "id": "p2-1-student-favorite-by-number",
+      "input": "收藏《数据结构演示课》第 3 题",
+      "role": "STUDENT",
+      "expect": {
+        "kind": "action",
+        "tool": "student.favorite",
+        "args": {
+          "courseName": "数据结构演示课",
+          "questionNumber": 3
+        }
+      }
+    },
+    {
+      "id": "p2-1-student-unfavorite",
+      "input": "取消收藏《数据结构演示课》第 3 题",
+      "role": "STUDENT",
+      "expect": {
+        "kind": "action",
+        "tool": "student.unfavorite"
+      }
+    },
+    {
+      "id": "p2-1-student-favorites-list",
+      "input": "看看《数据结构演示课》的我的收藏",
+      "role": "STUDENT",
+      "expect": {
+        "kind": "action",
+        "tool": "student.favorites"
+      }
+    },
+    {
+      "id": "p2-1-student-favorites-needs-course",
+      "input": "我的收藏",
+      "role": "STUDENT",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "p2-2-student-submit-practice",
+      "input": "作答《数据结构演示课》第 3 题：B",
+      "role": "STUDENT",
+      "expect": {
+        "kind": "action",
+        "tool": "student.submit_practice",
+        "args": {
+          "questionNumber": 3,
+          "answer": "B"
+        }
+      }
+    },
+    {
+      "id": "p2-2-student-submit-practice-needs-answer",
+      "input": "作答《数据结构演示课》第 3 题",
+      "role": "STUDENT",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "p2-3-forum-comment-approve",
+      "input": "审核通过论坛评论 12",
+      "role": "ADMIN",
+      "expect": {
+        "kind": "action",
+        "tool": "forum.comment_audit",
+        "args": {
+          "id": 12,
+          "status": "APPROVED"
+        }
+      }
+    },
+    {
+      "id": "p2-3-forum-comment-reject",
+      "input": "驳回论坛评论 12，原因：与课程无关",
+      "role": "ADMIN",
+      "expect": {
+        "kind": "action",
+        "tool": "forum.comment_audit",
+        "args": {
+          "id": 12,
+          "status": "REJECTED",
+          "remark": "与课程无关"
+        }
+      }
+    },
+    {
+      "id": "p2-3-forum-comment-pending-list",
+      "input": "看看待审核的论坛评论",
+      "role": "ADMIN",
+      "expect": {
+        "kind": "action",
+        "tool": "forum.comments_list",
+        "args": {
+          "scope": "pending"
+        }
+      }
+    },
+    {
+      "id": "p2-3-forum-comment-all-list",
+      "input": "全部论坛评论",
+      "role": "ADMIN",
+      "expect": {
+        "kind": "action",
+        "tool": "forum.comments_list",
+        "args": {
+          "scope": "all"
+        }
+      }
+    },
+    {
+      "id": "p2-3-forum-comment-audit-needs-verdict",
+      "input": "审核论坛评论 12",
+      "role": "ADMIN",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "p2-3-forum-comment-audit-needs-id",
+      "input": "审核通过论坛评论",
+      "role": "ADMIN",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "p2-3-forum-post-pending-list",
+      "input": "看看待审核的论坛帖子",
+      "role": "ADMIN",
+      "expect": {
+        "kind": "action",
+        "tool": "forum.posts_list",
+        "args": {
+          "scope": "pending"
+        }
+      }
+    },
+    {
+      "id": "p2-3-forum-post-rejected-list",
+      "input": "已驳回的论坛帖子",
+      "role": "ADMIN",
+      "expect": {
+        "kind": "action",
+        "tool": "forum.posts_list",
+        "args": {
+          "scope": "rejected"
+        }
+      }
+    },
+    {
+      "id": "p2-3-forum-post-approved-list",
+      "input": "已通过的论坛帖子",
+      "role": "ADMIN",
+      "expect": {
+        "kind": "action",
+        "tool": "forum.posts_list",
+        "args": {
+          "scope": "approved"
+        }
+      }
+    },
+    {
+      "id": "p2-3-forum-post-all-list",
+      "input": "全部论坛帖子",
+      "role": "ADMIN",
+      "expect": {
+        "kind": "action",
+        "tool": "forum.posts_list",
+        "args": {
+          "scope": "all"
+        }
+      }
+    },
+    {
+      "id": "p2-3-forum-post-list-teacher-action",
+      "input": "待审核的论坛帖子",
+      "role": "TEACHER",
+      "expect": {
+        "kind": "action",
+        "tool": "forum.posts_list"
+      }
+    },
+    {
+      "id": "wb_tt_01",
+      "input": "给P9全景演示班排课：周一第1节",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.timetable_set",
+        "args": {
+          "className": "P9全景演示班",
+          "day": 1,
+          "period": "第1节"
+        }
+      }
+    },
+    {
+      "id": "wb_tt_02",
+      "input": "把P9全景演示班排到周二第3节，教室B-303",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.timetable_set",
+        "args": {
+          "day": 2,
+          "period": "第3节",
+          "room": "B-303"
+        }
+      }
+    },
+    {
+      "id": "wb_tt_03",
+      "input": "取消P9全景演示班周一第1节的课",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.timetable_remove",
+        "args": {
+          "day": 1,
+          "period": "第1节"
+        }
+      }
+    },
+    {
+      "id": "wb_tt_04",
+      "input": "把P9全景演示班周一第1节的课删掉",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.timetable_remove"
+      }
+    },
+    {
+      "id": "wb_tt_05",
+      "input": "排课：周一第1节",
+      "expect": {
+        "kind": "clarify"
+      },
+      "note": "缺班级名，先问清楚，不猜"
+    },
+    {
+      "id": "wb_duty_01",
+      "input": "P9全景演示班周三值日：张三、李四",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.duty_set",
+        "args": {
+          "day": 3,
+          "students": [
+            "张三",
+            "李四"
+          ]
+        }
+      }
+    },
+    {
+      "id": "wb_duty_02",
+      "input": "把张三和李四排到P9全景演示班周三值日",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.duty_set",
+        "args": {
+          "day": 3,
+          "students": [
+            "张三",
+            "李四"
+          ]
+        }
+      }
+    },
+    {
+      "id": "wb_duty_03",
+      "input": "清空P9全景演示班周三的值日",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.duty_clear",
+        "args": {
+          "day": 3
+        }
+      }
+    },
+    {
+      "id": "wb_read_01",
+      "input": "P9全景演示班的课表",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.class_overview",
+        "args": {
+          "className": "P9全景演示班"
+        }
+      }
+    },
+    {
+      "id": "wb_read_02",
+      "input": "P9全景演示班周一第1节是什么课",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.class_overview"
+      }
+    },
+    {
+      "id": "wb_read_03",
+      "input": "P9全景演示班周三值日是谁",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.class_overview"
+      }
+    },
+    {
+      "id": "wb_tt_not_courseware",
+      "input": "删掉《操作系统原理》里的《第1章讲义.pdf》",
+      "expect": {
+        "kind": "action",
+        "tool": "courseware.delete"
+      }
+    },
+    {
+      "id": "wb_tt_not_exam",
+      "input": "删除《数据结构演示课》的考试《期中考试》",
+      "expect": {
+        "kind": "action",
+        "tool": "exam.delete"
+      }
+    },
+    {
+      "id": "wb_tt_06",
+      "input": "给P9全景演示班排周四第6节",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.timetable_set",
+        "args": {
+          "day": 4,
+          "period": "第6节"
+        }
+      }
+    },
+    {
+      "id": "wb_duty_04",
+      "input": "给P9全景演示班排周三值日：甲同学、乙同学",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.duty_set",
+        "args": {
+          "day": 3,
+          "students": [
+            "甲同学",
+            "乙同学"
+          ]
+        }
+      }
+    },
+    {
+      "id": "wb_seat_01",
+      "input": "把P9全景演示班的张三安排到第3排第2列的座位",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.seat_set",
+        "args": {
+          "seat": "2-1",
+          "studentName": "张三"
+        }
+      }
+    },
+    {
+      "id": "wb_seat_02",
+      "input": "取消P9全景演示班张三的座位",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.seat_clear",
+        "args": {
+          "studentName": "张三"
+        }
+      }
+    },
+    {
+      "id": "wb_score_01",
+      "input": "给P9全景演示班的张三登记《P9 期中演示》成绩 88",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.score_set",
+        "args": {
+          "examName": "P9 期中演示",
+          "studentName": "张三",
+          "score": 88
+        }
+      }
+    },
+    {
+      "id": "wb_score_02",
+      "input": "清空P9全景演示班张三的《P9 期中演示》成绩",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.score_clear",
+        "args": {
+          "examName": "P9 期中演示",
+          "studentName": "张三"
+        }
+      }
+    },
+    {
+      "id": "wb_score_read",
+      "input": "P9全景演示班的成绩",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.class_overview"
+      }
+    },
+    {
+      "id": "wb_seat_no_hijack_hr",
+      "input": "帮我写班级的全科成绩分析",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.hr_report"
+      }
+    },
+    {
+      "id": "question_review_approve",
+      "input": "审核通过《数据结构演示课》题库里的第 2 题",
+      "expect": {
+        "kind": "action",
+        "tool": "question.review",
+        "args": {
+          "courseName": "数据结构演示课",
+          "questionNumber": 2,
+          "action": "APPROVE"
+        }
+      }
+    },
+    {
+      "id": "question_review_reject",
+      "input": "驳回《数据结构演示课》题库里的第 2 题，原因：题干不完整",
+      "expect": {
+        "kind": "action",
+        "tool": "question.review",
+        "args": {
+          "action": "REJECT",
+          "remark": "题干不完整"
+        }
+      }
+    },
+    {
+      "id": "question_review_by_title",
+      "input": "审核通过《数据结构演示课》题库里的题《什么是栈》",
+      "expect": {
+        "kind": "action",
+        "tool": "question.review",
+        "args": {
+          "questionTitle": "什么是栈"
+        }
+      }
+    },
+    {
+      "id": "question_archive",
+      "input": "归档《数据结构演示课》题库里的第 3 题",
+      "expect": {
+        "kind": "action",
+        "tool": "question.archive",
+        "args": {
+          "courseName": "数据结构演示课",
+          "questionNumber": 3
+        }
+      }
+    },
+    {
+      "id": "question_review_clarify_course",
+      "input": "题目审核",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "question_review_clarify_question",
+      "input": "审核一下《数据结构演示课》题库里的题",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "question_review_clarify_verdict",
+      "input": "审核《数据结构演示课》题库第 2 题",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "question_review_clarify_remark",
+      "input": "驳回《数据结构演示课》题库里的第 2 题",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "question_review_no_hijack_forum",
+      "input": "审核通过论坛帖子《第一次教研活动复盘》",
+      "expect": {
+        "kind": "action",
+        "tool": "forum.audit"
+      }
+    },
+    {
+      "id": "question_archive_no_hijack_course",
+      "input": "归档课程《数据结构演示课》",
+      "expect": {
+        "kind": "action",
+        "tool": "course.archive"
+      }
+    },
+    {
+      "id": "question_review_no_hijack_create",
+      "input": "发布一道新题到《数据结构演示课》题库",
+      "expect": {
+        "kind": "action",
+        "tool": "question.create"
+      }
+    },
+    {
+      "id": "exam_review_pending_by_course",
+      "input": "批改《数据结构演示课》的考试答卷",
+      "expect": {
+        "kind": "action",
+        "tool": "quiz.review_pending",
+        "args": {
+          "courseName": "数据结构演示课"
+        }
+      }
+    },
+    {
+      "id": "exam_review_pending_course_only",
+      "input": "批改《数据结构演示课》",
+      "expect": {
+        "kind": "action",
+        "tool": "quiz.review_pending"
+      }
+    },
+    {
+      "id": "exam_review_by_exam_title_needs_course",
+      "input": "批改《期中考试》",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "exam_review_answer_by_course",
+      "input": "批改《数据结构演示课》的考试答卷 34 给 8 分",
+      "expect": {
+        "kind": "action",
+        "tool": "quiz.review_answer",
+        "args": {
+          "answerId": 34,
+          "score": 8
+        }
+      }
+    },
+    {
+      "id": "exam_review_no_hijack_assignment",
+      "input": "批改作业《实验一》里张三的提交，给 88 分",
+      "expect": {
+        "kind": "action",
+        "tool": "assignment.review"
+      }
+    },
+    {
+      "id": "workbench_seat_auto_basic",
+      "input": "给P9全景演示班自动排座，5 排 6 列",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.seat_auto",
+        "args": {
+          "className": "P9全景演示班",
+          "rows": 5,
+          "cols": 6,
+          "startRow": 0,
+          "startCol": 0,
+          "keepExisting": false
+        }
+      }
+    },
+    {
+      "id": "workbench_seat_auto_keep_existing",
+      "input": "给P9全景演示班自动排座，4 排 8 列，保留已有座位",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.seat_auto",
+        "args": {
+          "className": "P9全景演示班",
+          "rows": 4,
+          "cols": 8,
+          "keepExisting": true
+        }
+      }
+    },
+    {
+      "id": "workbench_seat_auto_start_offset",
+      "input": "给P9全景演示班自动排座，5 排 6 列，从第 2 排第 3 列开始",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.seat_auto",
+        "args": {
+          "className": "P9全景演示班",
+          "rows": 5,
+          "cols": 6,
+          "startRow": 1,
+          "startCol": 2
+        }
+      }
+    },
+    {
+      "id": "workbench_seat_auto_missing_grid_clarifies",
+      "input": "给P9全景演示班自动排座",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "workbench_seat_auto_not_single_student",
+      "input": "把P9全景演示班的张三排座位",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.class_overview"
+      }
+    },
+    {
+      "id": "workbench_timetable_batch_basic",
+      "input": "给P9全景演示班整表调课，周一第1节 正课、周二第1节 早读",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.timetable_batch",
+        "args": {
+          "className": "P9全景演示班"
+        }
+      }
+    },
+    {
+      "id": "workbench_timetable_batch_missing_class",
+      "input": "整表调课，周一第1节 正课",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "workbench_timetable_batch_missing_cells",
+      "input": "给P9全景演示班整表调课",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "workbench_timetable_set_not_hijacked_by_batch",
+      "input": "给P9全景演示班排周一第1节",
+      "expect": {
+        "kind": "action",
+        "tool": "workbench.timetable_set"
+      }
+    },
+    {
+      "id": "courseware_download_link",
+      "input": "下载《数据结构演示课》里《第1章讲义.pdf》的原文件",
+      "expect": {
+        "kind": "action",
+        "tool": "courseware.download_link",
+        "args": {
+          "courseName": "数据结构演示课",
+          "coursewareTitle": "第1章讲义.pdf"
+        }
+      }
+    },
+    {
+      "id": "courseware_download_missing_title",
+      "input": "下载课件《第1章讲义.pdf》",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "courseware_download_not_hijack_delete",
+      "input": "删掉《数据结构演示课》里的《第1章讲义.pdf》",
+      "expect": {
+        "kind": "action",
+        "tool": "courseware.delete"
+      }
+    },
+    {
+      "id": "class_roster_import_file",
+      "input": "把这份名单导入《数据结构演示课》的 1 班",
+      "attachments": [
+        "名单.csv"
+      ],
+      "expect": {
+        "kind": "action",
+        "tool": "class.parse_roster"
+      }
+    },
+    {
+      "id": "class_roster_import_no_file",
+      "input": "导入《数据结构演示课》的 1 班名单",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "class_roster_import_numbers_direct",
+      "input": "把学号 2024001、2024002 导入《数据结构演示课》的 1 班",
+      "expect": {
+        "kind": "action",
+        "tool": "class.add_students"
+      }
+    },
+    {
+      "id": "activity_review_approve",
+      "input": "审核通过教研活动《秋季公开课研讨》",
+      "expect": {
+        "kind": "action",
+        "agent": "admin-builder",
+        "tool": "activity.review"
+      }
+    },
+    {
+      "id": "activity_review_reject",
+      "input": "驳回教研活动《秋季公开课研讨》，原因：材料不全",
+      "expect": {
+        "kind": "action",
+        "tool": "activity.review",
+        "args": {
+          "action": "reject"
+        }
+      }
+    },
+    {
+      "id": "activity_review_reject_no_reason",
+      "input": "驳回教研活动《秋季公开课研讨》",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "activity_pin",
+      "input": "置顶教研活动《秋季公开课研讨》",
+      "expect": {
+        "kind": "action",
+        "tool": "activity.pin"
+      }
+    },
+    {
+      "id": "activity_unpin",
+      "input": "取消教研活动《秋季公开课研讨》的置顶",
+      "expect": {
+        "kind": "action",
+        "tool": "activity.pin"
+      }
+    },
+    {
+      "id": "activity_discussion_like",
+      "input": "给活动 2 的讨论 5 点赞",
+      "expect": {
+        "kind": "action",
+        "tool": "activity.like_discussion",
+        "args": {
+          "id": 5
+        }
+      }
+    },
+    {
+      "id": "activity_discussion_delete",
+      "input": "删除活动 2 的讨论 5",
+      "expect": {
+        "kind": "action",
+        "tool": "activity.delete_discussion"
+      }
+    },
+    {
+      "id": "activity_discussion_not_hijack_comment",
+      "input": "给活动 2 的讨论区发评论：讲得很好",
+      "expect": {
+        "kind": "action",
+        "tool": "activity.discuss"
+      }
+    }
+  ]
+}

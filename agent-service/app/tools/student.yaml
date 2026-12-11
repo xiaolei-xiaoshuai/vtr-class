@@ -1,0 +1,136 @@
+agent: student-diagnosis
+
+# 学生域（只读）：错题、学情、课程、作业、考试、题库。
+# 写操作只限「学生本人提交」：提交作业、开始 / 提交考试答卷。
+# 不替老师建题、不批改、不改分数；所有接口都由 VTR 按学生本人身份裁决。
+tools:
+  - name: student.courses
+    description: 查看我加入的课程（学生视角，含授课教师与教学班）
+    risk: R0
+    method: GET
+    path: /api/courses/joined
+    response_hint: 数组，字段 id / courseName / courseCode / semester / teacherName / classrooms[]
+
+  - name: student.study_report
+    description: 查看我的学情报告（练习覆盖、正确率、薄弱章节、最近错题、复习建议）
+    risk: R0
+    method: GET
+    path: /api/learning-resources/study-report/me
+    query: [courseId, chapter]
+    required: [courseId]
+    response_hint: courseName / questionCount / practicedCount / correctCount / wrongCount / accuracy / mistakeCount / chapterStats[] / weakChapters[] / recentMistakes[] / recommendations[] / notice
+
+  - name: student.mistakes
+    description: 查看我在某门课的错题（练习 + 章节测验 + 作业客观题，按题目去重）
+    risk: R0
+    method: GET
+    path: /api/learning-resources/mistakes/me
+    query: [courseId]
+    required: [courseId]
+    response_hint: 数组，字段 id / questionId / title / stem / questionType / chapter / answer / referenceAnswer / analysis / source / submittedAt
+
+  - name: student.attempts
+    description: 查看我的练习作答记录（只含客观题自动记录，不含考试答卷）
+    risk: R0
+    method: GET
+    path: /api/learning-resources/attempts/me
+    query: [courseId, chapter]
+    required: [courseId]
+    response_hint: 数组，字段 id / questionId / title / chapter / sectionId / correct / reviewStatus / submittedAt / elapsedSeconds
+
+  - name: student.assignments
+    description: 查看布置给我的作业（截止时间、状态、是否已提交）
+    risk: R0
+    method: GET
+    path: /api/assignments/my
+    response_hint: 数组，字段 id / title / courseName / deadline / status / submitted / score
+
+  - name: student.exams
+    description: 查看某门课已发布给我的考试（含最近一次得分）
+    risk: R0
+    method: GET
+    path: /api/exams
+    query: [courseId]
+    required: [courseId]
+    response_hint: 数组，字段 id / courseId / title / totalScore / durationMinutes / startAt / endAt / status / questionCount / completed / lastScore
+
+  - name: student.exam_detail
+    description: 查看某场考试的题目与我的作答状态（学生版不带参考答案）
+    risk: R0
+    method: GET
+    path: /api/exams/{id}
+    required: [id]
+    response_hint: 单场考试对象，字段 id / title / totalScore / durationMinutes / questions[]（id / title / stem / questionType / options / score）
+
+  - name: student.questions
+    description: 查看某门课已发布的题库题目（学生版默认不带答案）
+    risk: R0
+    method: GET
+    path: /api/learning-resources/questions
+    query: [courseId, chapter, sectionId]
+    required: [courseId]
+    response_hint: 数组，字段 id / title / stem / questionType / options / difficulty / knowledgePoint / chapter / sectionId / status
+
+  - name: student.submit_assignment
+    description: 以学生本人身份提交一份作业（文本 / 代码内容；可重复提交直到用完次数）
+    risk: R2
+    method: POST
+    path: /api/assignments/{assignmentId}/submit
+    body: [code, language, content]
+    required: [assignmentId, content]
+    defaults:
+      language: TEXT
+    response_hint: 返回提交记录 ID；assignmentId 先用 student.assignments 按标题查到；content 是作业正文
+
+  - name: student.exam_start
+    description: 开始一场已发布考试（返回 attemptId、题目与截止时间；已有未过期作答会直接复用）
+    risk: R2
+    method: POST
+    path: /api/chapter-quizzes/{id}/start
+    required: [id]
+    response_hint: 单场对象，字段 id / title / totalScore / durationMinutes / questions[]（id / stem / questionType / options / score）/ attempt（id / expiresAt / status）
+
+  - name: student.exam_submit
+    description: 提交考试答卷（answers 为 [{questionId, answer}]；开始考试后 30 分钟内提交）
+    risk: R2
+    method: POST
+    path: /api/chapter-quizzes/attempts/{attemptId}/submit
+    body: [answers]
+    required: [attemptId, answers]
+    response_hint: 返回 attempt 与逐题结果；客观题自动判分，主观题进入待教师批改。attemptId 来自 student.exam_start
+
+  - name: student.favorite
+    description: 收藏一道已发布的题库题目（学生本人；重复收藏无副作用）
+    risk: R1
+    method: POST
+    path: /api/learning-resources/questions/{id}/favorite
+    required: [id]
+    response_hint: 无返回值；id 是题目 id（先用 student.questions 按课程查到，别猜）
+
+  - name: student.unfavorite
+    description: 取消收藏一道题库题目（学生本人；没收藏过也不会报错）
+    risk: R1
+    method: DELETE
+    path: /api/learning-resources/questions/{id}/favorite
+    required: [id]
+    response_hint: 无返回值；id 是题目 id
+
+  - name: student.favorites
+    description: 查看我在某门课收藏的题目（可按章节 / 小节过滤）
+    risk: R0
+    method: GET
+    path: /api/learning-resources/favorites
+    query: [courseId, chapter, sectionId]
+    required: [courseId]
+    response_hint: 数组，字段 id / title / stem / questionType / options / difficulty / knowledgePoint / chapter / sectionId / status
+
+  - name: student.submit_practice
+    description: 以学生本人身份作答一道已发布的题库题目（客观题自动判分，主观题进入教师待批）
+    risk: R2
+    method: POST
+    path: /api/learning-resources/questions/{id}/attempts
+    body: [answer, elapsedSeconds]
+    required: [id, answer]
+    defaults:
+      elapsedSeconds: 0
+    response_hint: 返回 correct（主观题为 null）/ pendingReview / reviewStatus / analysis；客观题还返回 referenceAnswer。id 是题目 id（先用 student.questions 查到，别猜）

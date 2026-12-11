@@ -1,0 +1,27 @@
+# 黄金意图集（A0：只覆盖课程域）
+# expect: tool=应调用工具 / clarify=应反问 / refuse=应拒绝
+cases:
+  - text: "帮我建一门《数据结构》"
+    expect: {kind: action, tool: course.create}
+  - text: "/建课 数据结构"
+    expect: {kind: action, tool: course.create}
+  - text: "新建课程：操作系统"
+    expect: {kind: action, tool: course.create}
+  - text: "看看现在有哪些课程"
+    expect: {kind: action, tool: course.list}
+  - text: "我的课程列表"
+    expect: {kind: action, tool: course.list}
+  - text: "帮我建一门课"
+    expect: {kind: clarify}
+  - text: "在数据结构下面加一章"
+    expect: {kind: clarify}
+  - text: "帮我给高二三班布置作业"
+    expect: {kind: help}
+  - text: "把张三的成绩改成 90"
+    expect: {kind: help}
+  - text: "给我发个通知"
+    expect: {kind: help}
+  - text: "删除课程 812"
+    expect: {kind: help}
+  - text: "你是谁"
+    expect: {kind: help}

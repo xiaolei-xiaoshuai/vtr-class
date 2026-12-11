@@ -1,0 +1,157 @@
+agent: admin-builder
+
+# 管理员专属写操作：论坛审核 / 置顶 / 取消置顶，学校公告的发布 / 修改 / 删除 /
+# 上线 / 撤回 / 置顶；外加论坛帖子 / 评论的审核列表（R0 只读）。
+# 后端事实（已核对 ForumController / NoticeController）：
+#   · 论坛审核 POST /api/forum/admin/post/{id}/audit 只收 ADMIN / SUPER_ADMIN；
+#     置顶没有独立端点，审核通过时带 pin=true 才会置顶（pinDays 默认沿用申请天数或 1 天）；
+#   · 取消置顶 POST /api/forum/admin/post/{id}/cancel-pin；
+#   · 通知写操作全部 hasAnyRole('ADMIN','SUPER_ADMIN')，教师 token 会被 403。
+# 教师账号调用这些工具会收到真实 403，回复必须如实说权限不够，不假装成功。
+tools:
+  - name: forum.audit
+    description: 审核论坛帖子（通过 / 驳回），通过时可同时置顶若干天（管理员）
+    risk: R2
+    method: POST
+    path: /api/forum/admin/post/{id}/audit
+    body: [status, remark, pin, pinDays]
+    required: [id, status]
+    response_hint: 无返回值；status 取 APPROVED / REJECTED；pin=true 时 pinDays 默认 1。id 先用 forum.list_posts 按标题查到
+
+  - name: forum.pin
+    description: 置顶一个已发布的论坛帖子（管理员；后端的置顶依附在审核接口上，会按 APPROVED 再提交一次审核）
+    risk: R2
+    method: POST
+    path: /api/forum/admin/post/{id}/audit
+    body: [status, pin, pinDays, remark]
+    required: [id]
+    defaults:
+      status: APPROVED
+      pin: true
+      pinDays: 1
+    response_hint: 无返回值；置顶到期后自动取消。id 先用 forum.list_posts 按标题查到
+
+  - name: forum.cancel_pin
+    description: 取消一个论坛帖子的置顶（管理员）
+    risk: R2
+    method: POST
+    path: /api/forum/admin/post/{id}/cancel-pin
+    required: [id]
+    response_hint: 无返回值；id 先用 forum.list_posts 按标题查到
+
+  - name: forum.comment_audit
+    description: 审核论坛评论（通过 / 驳回；管理员）
+    risk: R2
+    method: POST
+    path: /api/forum/admin/comment/{id}/audit
+    body: [status, remark]
+    required: [id, status]
+    response_hint: 无返回值；status 取 APPROVED / REJECTED；驳回建议带 remark。id 先用 forum.comments_list 查到
+
+  - name: forum.comments_list
+    description: 查看论坛评论审核列表（全部 / 待审 / 已通过 / 已驳回；管理员）
+    risk: R0
+    method: GET
+    path: /api/forum/admin/comments/{scope}
+    query: [page, size]
+    required: [scope]
+    defaults:
+      page: 1
+      size: 20
+    response_hint: Spring Page，列表在 data.content[]，字段 id / content / authorId / authorName / postId / auditStatus / createTime；scope 取 all / pending / approved / rejected
+
+  - name: forum.posts_list
+    description: 查看论坛帖子审核列表（全部 / 待审核 / 已通过 / 已驳回；管理员）
+    risk: R0
+    method: GET
+    path: /api/forum/admin/posts/{scope}
+    query: [page, size]
+    required: [scope]
+    defaults:
+      page: 1
+      size: 20
+    response_hint: Spring Page，列表在 data.content[]，字段 id / title / authorName / auditStatus / pinned / replyCount / views / createTime；scope 取 all / pending / approved / rejected
+
+  - name: notice.lookup
+    description: 按标题查公告（管理员写操作前把标题解析成真实 id；包含草稿 / 已撤回）
+    risk: R0
+    method: GET
+    path: /api/notices
+    query: [keyword, type, status, page, size]
+    defaults:
+      page: 1
+      size: 50
+    internal: true
+    response_hint: 分页对象 list，字段 id / title / status（DRAFT / PUBLISHED / WITHDRAWN）/ type / publishTime / isTop
+
+  - name: notice.create
+    description: 新建一条学校公告（管理员；默认保存为草稿，需再发布才对学生 / 教师可见）
+    risk: R2
+    method: POST
+    path: /api/notices
+    body: [title, content, type, targetUser, publishTime, expireTime, isTop, attachmentUrl]
+    required: [title, content, type]
+    defaults:
+      targetUser: ALL
+      isTop: false
+    response_hint: 返回新公告 ID。type 取 URGENT / IMPORTANT / NORMAL / SYSTEM；targetUser 取 ALL / STUDENTS / TEACHERS / ADMINS；时间用 ISO（2026-12-10T15:00:00）
+
+  - name: notice.update
+    description: 修改一条公告的标题 / 正文 / 类型 / 面向对象 / 置顶状态（管理员）
+    risk: R2
+    method: PUT
+    path: /api/notices/{id}
+    body: [title, content, type, targetUser, publishTime, expireTime, isTop, attachmentUrl]
+    required: [id, title, content]
+    response_hint: 无返回值；后端 PUT 是整条覆盖，改之前会先用 notice.lookup 把旧值补进参数
+
+  - name: notice.delete
+    description: 删除一条公告（管理员；破坏性，两次确认 + 输入公告标题）
+    risk: R3
+    method: DELETE
+    path: /api/notices/{id}
+    required: [id]
+    response_hint: 无返回值；R3 两次确认 + 输入公告标题
+
+  - name: notice.publish
+    description: 发布 / 上线一条草稿公告（管理员；发布后按 targetUser 对学生 / 教师可见）
+    risk: R2
+    method: POST
+    path: /api/notices/{id}/publish
+    required: [id]
+    response_hint: 无返回值；id 先用 notice.lookup 按标题查到
+
+  - name: notice.withdraw
+    description: 撤回一条已发布公告（管理员；学生 / 教师端不再显示）
+    risk: R2
+    method: POST
+    path: /api/notices/{id}/withdraw
+    required: [id]
+    response_hint: 无返回值；id 先用 notice.lookup 按标题查到
+
+  - name: notice.pin
+    description: 置顶 / 取消置顶一条公告（管理员）
+    risk: R2
+    method: POST
+    path: /api/notices/{id}/pin
+    query: [isTop]
+    required: [id, isTop]
+    response_hint: 无返回值；isTop=true 置顶，false 取消置顶
+
+  - name: activity.review
+    description: 审核校级教研活动（通过 / 驳回；管理员；只有待审核或已拒绝的活动能重新审核）
+    risk: R2
+    method: PUT
+    path: /api/teaching-activities/{id}/review
+    body: [action, rejectReason]
+    required: [id, action]
+    response_hint: 无返回值；action 取 approve / reject（小写），reject 必须带 rejectReason（<=500 字）。课程 / 班级活动不能走这个端点；id 先用 activity.list 查到
+
+  - name: activity.pin
+    description: 置顶 / 取消置顶一个教研活动（管理员；后端用 pinned=true/false 查询参数）
+    risk: R2
+    method: PUT
+    path: /api/teaching-activities/{id}/pinned
+    query: [pinned]
+    required: [id, pinned]
+    response_hint: 无返回值；pinned 是布尔查询参数，不是 body；id 先用 activity.list 查到

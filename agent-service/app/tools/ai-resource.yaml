@@ -1,0 +1,53 @@
+agent: forum-builder
+
+# 课程资源域（AI 知识库文档）：/api/ai/course-resources。
+# 注意：这不是「课件」（courseware.upload + courseware.create 那套），
+# 这里上传的文档会抽文本 → 切块 → 进 RAG，供智能体检索问答。
+# 后端事实（已核对 AiCourseResourceController / Service）：
+#   - POST /api/ai/course-resources  multipart/form-data；控制器 isAuthenticated()，
+#     service 里 requireCourseEditor(courseId)，非课程组编辑者 403。
+#   - 返回 Result<AiKnowledgeResourceVO>，**有 id**（id / documentName / status / textLength / chunkCount / indexMode），回读方便。
+#   - 新建即 PENDING_REVIEW，审核通过（READY）前学生检索不到 —— 回复必须讲清这一点。
+#   - 抽不出文字直接 400「课程资源中没有可保存的文字」。
+#   - 审核 POST /{id}/review?action=APPROVE|REJECT&remark=，重建索引 POST /{id}/reindex：
+#     控制器 isAuthenticated()，service 里 requireCourseEditor(courseId)，教师团队够用；
+#     不是 ADMIN only，但会影响学生检索范围，所以仍然 R2 确认后执行。
+#     重建索引依赖 Embedding 服务，未配置时后端返回 400，必须如实说明。
+tools:
+  - name: ai-resource.upload
+    description: 上传一份课程资源文档到某门课程的 AI 知识库（multipart；上传后自动抽文本切块，审核通过前学生检索不到）
+    risk: R2
+    method: POST
+    path: /api/ai/course-resources
+    multipart: true
+    body: [file, courseId, title, chapter, sourceType]
+    required: [file, courseId]
+    defaults:
+      sourceType: OPEN_RESOURCE
+    response_hint: 返回 AiKnowledgeResourceVO，字段 id / documentName / status（PENDING_REVIEW / READY / REJECTED）/ textLength / chunkCount / indexMode。file 由对话附件 filePath 提供（≤50MB）；courseId 先用 course.list 查到，别猜；sourceType 取 OPEN_RESOURCE / SELF_CREATED 等
+
+  - name: ai-resource.list
+    description: 查看某门课程已上传的课程资源列表（含审核状态、抽字数、切块数）
+    risk: R0
+    method: GET
+    path: /api/ai/course-resources
+    query: [courseId]
+    required: [courseId]
+    response_hint: 数组，字段 id / documentName / status（PENDING_REVIEW / READY / REJECTED）/ textLength / chunkCount / indexMode；courseId 必填，先用 course.list 查到
+
+  - name: ai-resource.review
+    description: 审核一份课程资源（通过后学生才能检索到 / 驳回并写审核意见；课程团队编辑者可用）
+    risk: R2
+    method: POST
+    path: /api/ai/course-resources/{id}/review
+    query: [action, remark]
+    required: [id, action]
+    response_hint: 返回审核后的资源对象，字段 status（READY / REJECTED）/ reviewRemark / reviewedAt。action 取 APPROVE / REJECT；只有 PENDING_REVIEW 状态能审核
+
+  - name: ai-resource.reindex
+    description: 为一门课程的某份课程资源重建 RAG 向量索引（需要后端已配置 Embedding 服务）
+    risk: R2
+    method: POST
+    path: /api/ai/course-resources/{id}/reindex
+    required: [id]
+    response_hint: 返回重建的文本块数量。未配置 Embedding 时后端 400「尚未配置可用的 Embedding 服务」；没有切片时 404

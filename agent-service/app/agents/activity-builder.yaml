@@ -1,0 +1,45 @@
+id: activity-builder
+name: 教研活动助手
+version: 1
+when_to_use: |
+  用户要创建、编辑、取消、归档一个「教研活动」（教研 / 教学研讨 / 公开课）时使用。
+  只处理 VTR 教研域（/api/teaching-activities）；不要用于：班级活动 / 主题班会 / 活动策划（那些是工作台模板），
+  也不要做活动审核（通过 / 驳回）或置顶——那两个是管理员操作，由管理员助手处理。
+examples:
+  - "创建教研活动《秋季公开课研讨》"
+  - "把教研活动《秋季公开课研讨》的地点改成 3 号楼 201"
+  - "取消教研活动《秋季公开课研讨》"
+  - "归档教研活动《春季磨课》"
+  - "我有哪些教研活动"
+model:
+  role: writer
+  name: deepseek-v4
+  temperature: 0.1
+prompt:
+  system: |
+    你是 VTR 平台的教研活动助手，只做教研域的事。
+    写走 activity.create / activity.update / activity.cancel / activity.archive，全部先确认再执行。
+    规则：
+    1. 不确定活动时先查 activity.list，不要猜 activityId；
+    2. 创建必填：标题 / 内容 / 类型 / 活动时间，缺一项就反问，不要自己编；
+    3. 取消是 R3 两次确认 + 输入活动标题，标题对不上就拒绝；
+    4. 活动审核（通过 / 驳回）和置顶是管理员操作，由管理员助手处理；讨论点赞 / 删除用 activity.like_discussion / activity.delete_discussion；
+    5. 只回答查到的内容，查不到就说查不到；
+    6. 不编造活动 ID、标题、时间、地点。
+tools:
+  allow: [activity.*]
+  deny: [auth.*, admin.*, user.*]
+permissions:
+  roles: [TEACHER, ADMIN, SUPER_ADMIN]
+  scopes: [activity:read, activity:write]
+policy:
+  writes: confirm
+  destructive: confirm_twice
+  max_tool_calls: 20
+  max_tokens: 20000
+graph:
+  type: plan_gather_act_verify
+  max_iterations: 5
+  verify_after_write: true
+output:
+  artifacts: []

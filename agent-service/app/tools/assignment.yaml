@@ -1,0 +1,104 @@
+agent: assignment-builder
+
+# 作业域：第二个业务域，也是第一次真正的"课程 + 班级"跨域。
+# 读只查当前教师自己的作业；写只做 TEXT 作业（不碰编程题测试用例），并且先确认。
+tools:
+  - name: assignment.list
+    description: 查看我布置的作业（可按课程过滤）
+    risk: R0
+    method: GET
+    path: /api/assignments/teacher/manage
+    query: [page, size, status, courseId]
+    defaults:
+      page: 1
+      size: 20
+
+  - name: assignment.detail
+    description: 查看某份作业的详情（用于写后回读）
+    risk: R0
+    method: GET
+    path: /api/assignments/{id}
+    required: [id]
+
+  - name: assignment.create
+    description: 布置一份作业（发布前先确认）
+    risk: R2
+    method: POST
+    path: /api/assignments
+    body: [title, description, deadline, assignmentType, publishType, targetStudentIds, courseId, classroomId, totalScore, maxSubmitTimes]
+    required: [title, description, deadline]
+    defaults:
+      assignmentType: TEXT
+      totalScore: 100
+      maxSubmitTimes: 5
+    response_hint: 返回新作业 ID；发布范围 SELECTED 时只对这些学生可见
+
+  - name: assignment.submissions
+    description: 查看某份作业的提交记录（谁交了、得分、是否已批改）
+    risk: R0
+    method: GET
+    path: /api/assignments/{assignmentId}/submissions/all
+    query: [page, size, studentId, status, needReview]
+    required: [assignmentId]
+    defaults:
+      page: 1
+      size: 100
+    response_hint: 后端目前只按 assignmentId + 分页返回，studentId/status 过滤在 agent 侧做
+
+  - name: assignment.update
+    description: 修改一份已有作业（能改标题 / 描述 / 截止时间 / 总分；题库题目可以整批替换）
+    risk: R2
+    method: PUT
+    path: /api/assignments/{id}
+    body: [id, title, description, deadline, totalScore, questionIds]
+    required: [id]
+    response_hint: >-
+      无返回值；改完会回读作业确认。deadline 是 ISO 时间；
+      questionIds 是整批替换该作业的题库题目（先调 GET /api/learning-resources/questions 查到，别猜 id）。
+
+  - name: assignment.delete
+    description: 删除一份作业（软删除，发布范围一并清除；已发布的作业学生端随即不可见）
+    risk: R3
+    method: DELETE
+    path: /api/assignments/{id}
+    required: [id]
+    response_hint: 无返回值；R3 两次确认 + 输入作业标题
+
+  - name: assignment.review
+    description: 给某份提交打分并写评语（总分 = 自动分 + 人工分）
+    risk: R2
+    method: POST
+    path: /api/submissions/{submissionId}/review
+    body: [score, comment, isFinal]
+    required: [submissionId, score]
+    defaults:
+      isFinal: true
+    response_hint: 成功返回空 data；真实分数要回读 assignment.submissions 确认
+
+  - name: assignment.batch_review
+    description: 给一份作业的多条提交批量打同一个分（后端逐个走人工批改，会逐条通知学生）
+    risk: R2
+    method: POST
+    path: /api/submissions/batch-review
+    body: [submissionIds, score, comment]
+    required: [submissionIds, score]
+    response_hint: "返回 {reviewed: n}；submissionIds 是提交记录 id 列表，先用 assignment.submissions 查到；只传要批改的那几条"
+
+  - name: assignment.remind
+    description: 给一份作业还没提交的学生发催交通知（只通知未提交的人，已提交的不打扰）
+    risk: R2
+    method: POST
+    path: /api/assignments/{id}/remind
+    required: [id]
+    response_hint: "返回 {reminded: n, total: n, submitted: n}；后端按作业发布范围计算应提交学生，排除已提交"
+
+  # 内部工具：跨域写编排失败时，把刚布置的作业删掉（不进路由）。
+  # name 必须唯一（load_tools 按 name 建 dict），所以用 _rollback 后缀；
+  # 执行时用 spec.name 去 get_tool，_public_args 前缀下划线字段会被过滤，不会进确认卡。
+  - name: assignment.delete_rollback
+    description: 删除作业（内部工具：回滚布置作业用）
+    internal: true
+    risk: R3
+    method: DELETE
+    path: /api/assignments/{id}
+    required: [id]

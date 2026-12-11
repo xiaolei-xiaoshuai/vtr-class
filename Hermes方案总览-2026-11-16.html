@@ -1,0 +1,3302 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>全能教学智能体 · 方案总览</title>
+<style>
+  :root{
+    --bg:#f4f6fb;
+    --panel:#ffffff;
+    --panel-2:#f8fafe;
+    --ink:#0f172a;
+    --ink-2:#3f4a63;
+    --muted:#6b7590;
+    --line:#e3e8f2;
+    --brand:#2563eb;
+    --brand-2:#1d4ed8;
+    --brand-soft:#eaf1ff;
+    --teal:#0d9488;
+    --teal-soft:#e6f7f4;
+    --amber:#d97706;
+    --amber-soft:#fff5e6;
+    --red:#dc2626;
+    --red-soft:#fdeeee;
+    --purple:#7c3aed;
+    --purple-soft:#f2ecff;
+    --shadow:0 1px 2px rgba(16,24,40,.04),0 10px 28px rgba(16,24,40,.06);
+    --radius:16px;
+    --sidebar:272px;
+  }
+  html[data-theme="dark"]{
+    --bg:#080d19;
+    --panel:#101829;
+    --panel-2:#0c1424;
+    --ink:#e9eefc;
+    --ink-2:#b3bfd9;
+    --muted:#8190b3;
+    --line:#1e2b47;
+    --brand:#5b8cff;
+    --brand-2:#7aa2ff;
+    --brand-soft:#142647;
+    --teal:#2dd4bf;
+    --teal-soft:#0e2b2a;
+    --amber:#fbbf24;
+    --amber-soft:#2b2410;
+    --red:#f87171;
+    --red-soft:#2c1518;
+    --purple:#a78bfa;
+    --purple-soft:#211a3a;
+    --shadow:0 1px 2px rgba(0,0,0,.25),0 12px 32px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font:15px/1.72 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--brand);text-decoration:none}
+  a:hover{text-decoration:underline}
+  code{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    font-size:.88em;
+    background:var(--brand-soft);
+    color:var(--brand-2);
+    padding:1px 6px;
+    border-radius:6px;
+    white-space:nowrap;
+  }
+
+  /* ---------- progress ---------- */
+  #progress{
+    position:fixed;top:0;left:0;height:3px;width:0;
+    background:linear-gradient(90deg,var(--brand),var(--teal),var(--purple));
+    z-index:100;transition:width .1s linear;
+  }
+
+  /* ---------- sidebar ---------- */
+  .sidebar{
+    position:fixed;inset:0 auto 0 0;width:var(--sidebar);
+    background:var(--panel);
+    border-right:1px solid var(--line);
+    padding:26px 20px 22px;
+    overflow-y:auto;
+    z-index:40;
+  }
+  .brand{display:flex;gap:12px;align-items:center;margin-bottom:26px}
+  .brand-mark{
+    width:38px;height:38px;border-radius:12px;flex:0 0 auto;
+    background:linear-gradient(135deg,var(--brand),var(--purple));
+    display:grid;place-items:center;color:#fff;font-weight:800;font-size:16px;
+    box-shadow:0 8px 18px rgba(37,99,235,.28);
+  }
+  .brand b{display:block;font-size:15px;line-height:1.3}
+  .brand span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+  .nav-label{font-size:11px;letter-spacing:.14em;color:var(--muted);text-transform:uppercase;margin:20px 0 8px;font-weight:700}
+  nav a{
+    display:flex;gap:10px;align-items:baseline;
+    padding:8px 10px;border-radius:10px;color:var(--ink-2);
+    font-size:13.5px;line-height:1.4;text-decoration:none;
+    transition:background .15s,color .15s;
+  }
+  nav a em{font-style:normal;font-size:10.5px;color:var(--muted);font-weight:700;width:18px;flex:0 0 auto}
+  nav a:hover{background:var(--panel-2);color:var(--ink)}
+  nav a.active{background:var(--brand-soft);color:var(--brand-2);font-weight:600}
+  nav a.active em{color:var(--brand-2)}
+  .side-foot{margin-top:24px;padding-top:16px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .theme-btn{
+    display:inline-flex;align-items:center;gap:6px;
+    background:var(--panel-2);border:1px solid var(--line);color:var(--ink-2);
+    border-radius:10px;padding:7px 10px;font-size:12px;cursor:pointer;
+    font-family:inherit;
+  }
+  .theme-btn:hover{border-color:var(--brand)}
+  .side-meta{font-size:11px;color:var(--muted);line-height:1.5}
+
+  /* ---------- main ---------- */
+  main{margin-left:var(--sidebar);padding:40px 48px 80px;max-width:1180px}
+  section{scroll-margin-top:28px;margin-bottom:54px}
+  section:first-of-type{margin-top:34px}
+  .sec-head{display:flex;align-items:flex-start;gap:14px;margin-bottom:20px}
+  .sec-num{
+    flex:0 0 auto;width:42px;height:42px;border-radius:13px;
+    background:var(--panel);border:1px solid var(--line);
+    display:grid;place-items:center;font-weight:800;font-size:15px;color:var(--brand);
+    box-shadow:var(--shadow);
+  }
+  .sec-head h2{margin:0;font-size:25px;letter-spacing:-.02em;line-height:1.25}
+  .sec-head p{margin:5px 0 0;color:var(--muted);font-size:13.5px}
+
+  .hero{
+    position:relative;overflow:hidden;border-radius:22px;
+    background:
+      radial-gradient(900px 380px at 8% -10%,rgba(37,99,235,.42),transparent 60%),
+      radial-gradient(700px 340px at 92% 8%,rgba(124,58,237,.34),transparent 62%),
+      linear-gradient(150deg,#0b1226,#131c38 55%,#0d1630);
+    color:#fff;padding:40px 42px 34px;margin-bottom:34px;
+    box-shadow:0 24px 60px rgba(11,18,38,.32);
+  }
+  .hero::after{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);
+    background-size:34px 34px;
+    mask-image:radial-gradient(600px 300px at 70% 20%,#000,transparent 75%);
+  }
+  .eyebrow{font-size:11.5px;letter-spacing:.18em;color:#93b4ff;font-weight:700;text-transform:uppercase;margin-bottom:14px}
+  .hero h1{margin:0;font-size:40px;line-height:1.15;letter-spacing:-.03em}
+  .hero .sub{margin:14px 0 0;color:#c3d2f5;font-size:16px;max-width:720px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px;position:relative;z-index:1}
+  .chip{
+    display:inline-flex;align-items:center;gap:6px;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);
+    color:#dbe7ff;border-radius:999px;padding:6px 12px;font-size:12px;backdrop-filter:blur(6px);
+  }
+  .chip b{color:#fff;font-weight:700}
+
+  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-top:-4px}
+  .kpi{
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:16px 15px;box-shadow:var(--shadow);
+  }
+  .kpi .v{font-size:24px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+  .kpi .l{font-size:11.5px;color:var(--muted);margin-top:5px;line-height:1.4}
+  .kpi:nth-child(1) .v{color:var(--brand)}
+  .kpi:nth-child(2) .v{color:var(--teal)}
+  .kpi:nth-child(3) .v{color:var(--purple)}
+  .kpi:nth-child(4) .v{color:var(--amber)}
+  .kpi:nth-child(5) .v{color:var(--red)}
+  .kpi:nth-child(6) .v{color:var(--brand-2)}
+
+  .lede{
+    font-size:21px;line-height:1.55;font-weight:700;letter-spacing:-.01em;
+    margin:0 0 18px;padding-left:16px;border-left:4px solid var(--brand);
+  }
+  .grid{display:grid;gap:14px}
+  .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .card{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:20px 22px;box-shadow:var(--shadow);
+  }
+  .card h3{margin:0 0 8px;font-size:16px;letter-spacing:-.01em}
+  .card p{margin:0;color:var(--ink-2);font-size:13.8px}
+  .card .k{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+  .card.tinted{background:var(--panel-2)}
+  .card.teal{border-top:3px solid var(--teal)}
+  .card.amber{border-top:3px solid var(--amber)}
+  .card.red{border-top:3px solid var(--red)}
+  .card.purple{border-top:3px solid var(--purple)}
+  .card.blue{border-top:3px solid var(--brand)}
+  .card-mini{
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;
+    box-shadow:var(--shadow);
+  }
+  .card-mini b{display:block;font-size:14px;margin-bottom:6px;color:var(--brand)}
+  .card-mini p{margin:0;font-size:13px;line-height:1.65;color:var(--ink-2)}
+
+  .callout{
+    border-radius:14px;padding:16px 18px;font-size:13.8px;line-height:1.7;
+    border:1px solid var(--line);background:var(--panel);margin:16px 0;
+  }
+  .callout b{font-weight:700}
+  .callout.info{background:var(--brand-soft);border-color:transparent;color:var(--ink)}
+  .callout.warn{background:var(--amber-soft);border-color:transparent}
+  .callout.danger{background:var(--red-soft);border-color:transparent}
+  .callout.ok{background:var(--teal-soft);border-color:transparent}
+  .callout .tag{margin-right:6px}
+
+  .tag{
+    display:inline-flex;align-items:center;border-radius:999px;
+    padding:2px 9px;font-size:11px;font-weight:700;line-height:1.8;
+    background:var(--brand-soft);color:var(--brand-2);white-space:nowrap;
+  }
+  .tag.teal{background:var(--teal-soft);color:var(--teal)}
+  .tag.amber{background:var(--amber-soft);color:var(--amber)}
+  .tag.red{background:var(--red-soft);color:var(--red)}
+  .tag.purple{background:var(--purple-soft);color:var(--purple)}
+  .tag.gray{background:var(--panel-2);color:var(--muted)}
+
+  .table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:var(--shadow)}
+  table{width:100%;border-collapse:collapse;font-size:13.2px;min-width:600px}
+  th,td{padding:11px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+  th{background:var(--panel-2);font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:800;white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  td b{font-weight:700}
+  td code{white-space:normal}
+
+  /* flow */
+  .flow{position:relative;padding-left:30px;margin:6px 0}
+  .flow::before{
+    content:"";position:absolute;left:9px;top:10px;bottom:10px;width:2px;
+    background:linear-gradient(180deg,var(--brand),var(--purple),var(--teal));
+    border-radius:2px;opacity:.55;
+  }
+  .flow-item{position:relative;margin-bottom:14px}
+  .flow-item:last-child{margin-bottom:0}
+  .flow-item::before{
+    content:"";position:absolute;left:-26px;top:6px;width:10px;height:10px;border-radius:50%;
+    background:var(--brand);box-shadow:0 0 0 4px var(--brand-soft);
+  }
+  .flow-item.t::before{background:var(--teal);box-shadow:0 0 0 4px var(--teal-soft)}
+  .flow-item.p::before{background:var(--purple);box-shadow:0 0 0 4px var(--purple-soft)}
+  .flow-item.a::before{background:var(--amber);box-shadow:0 0 0 4px var(--amber-soft)}
+  .flow-item h4{margin:0 0 3px;font-size:14px}
+  .flow-item p{margin:0;color:var(--ink-2);font-size:13px;line-height:1.6}
+  .flow-item .meta{display:block;margin-top:3px;font-size:11.5px;color:var(--muted)}
+
+  /* architecture */
+  .arch{display:flex;flex-direction:column;gap:10px}
+  .arch-layer{
+    border:1px solid var(--line);border-radius:14px;background:var(--panel);
+    padding:14px 16px;box-shadow:var(--shadow);
+  }
+  .arch-layer > .label{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:9px}
+  .arch-row{display:flex;flex-wrap:wrap;gap:8px}
+  .box{
+    flex:1 1 150px;min-width:140px;background:var(--panel-2);
+    border:1px solid var(--line);border-radius:10px;padding:9px 11px;
+    font-size:12.2px;line-height:1.5;color:var(--ink-2);
+  }
+  .box b{display:block;color:var(--ink);font-size:12.6px;margin-bottom:2px}
+  .box.brand{background:var(--brand-soft);border-color:transparent}
+  .box.teal{background:var(--teal-soft);border-color:transparent}
+  .box.purple{background:var(--purple-soft);border-color:transparent}
+  .box.amber{background:var(--amber-soft);border-color:transparent}
+  .arrow{text-align:center;color:var(--muted);font-size:16px;line-height:1;margin:-2px 0}
+
+  /* timeline */
+  .timeline{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;position:relative;margin-top:8px}
+  .timeline::before{
+    content:"";position:absolute;left:0;right:0;top:19px;height:3px;border-radius:3px;
+    background:linear-gradient(90deg,var(--brand),var(--teal),var(--purple),var(--amber),var(--red));
+    opacity:.35;
+  }
+  .phase{position:relative;padding-top:34px}
+  .phase::before{
+    content:"";position:absolute;top:13px;left:0;width:15px;height:15px;border-radius:50%;
+    background:var(--panel);border:3px solid var(--brand);z-index:1;
+  }
+  .phase:nth-child(2)::before{border-color:var(--teal)}
+  .phase:nth-child(3)::before{border-color:var(--purple)}
+  .phase:nth-child(4)::before{border-color:var(--amber)}
+  .phase:nth-child(5)::before{border-color:var(--red)}
+  .phase .p-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 13px;box-shadow:var(--shadow);height:100%}
+  .phase .p-card b{display:block;font-size:13px;margin-bottom:4px}
+  .phase .p-card span{display:block;font-size:11.5px;color:var(--muted);line-height:1.55}
+  .phase .p-card em{display:block;font-style:normal;margin-top:8px;font-size:11px;font-weight:800;color:var(--brand)}
+
+  .code{
+    background:#0b1224;color:#dbe7ff;border-radius:14px;padding:18px 20px;
+    overflow:auto;font:12.4px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    border:1px solid #1c2a4a;box-shadow:var(--shadow);
+    white-space:pre-wrap;word-break:break-word;
+  }
+  .code .cm{color:#7f9bc9}
+  .code .key{color:#7dd3fc}
+  .code .str{color:#fbbf24}
+  .code .fn{color:#c4b5fd}
+  .code-title{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);
+    margin-bottom:7px;font-weight:800;
+  }
+  .code-title span{font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}
+
+  .kv{display:grid;grid-template-columns:130px 1fr;gap:6px 14px;font-size:13px}
+  .kv dt{color:var(--muted)}
+  .kv dd{margin:0;color:var(--ink-2)}
+
+  .decisions{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+  .d-pill{
+    display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);
+    background:var(--panel);border-radius:999px;padding:5px 11px;font-size:12px;color:var(--ink-2);
+  }
+  .d-pill b{font-size:10.5px;color:var(--brand-2);background:var(--brand-soft);border-radius:999px;padding:1px 6px}
+
+  .checklist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+  .checklist li{display:flex;gap:11px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow)}
+  .checklist .dot{flex:0 0 auto;width:20px;height:20px;border-radius:6px;border:2px solid var(--brand);display:grid;place-items:center;color:var(--brand);font-size:11px;font-weight:800;margin-top:1px}
+  .checklist b{display:block;font-size:13.5px}
+  .checklist span{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
+
+  .footer{margin-left:var(--sidebar);padding:26px 48px 46px;color:var(--muted);font-size:12px;border-top:1px solid var(--line)}
+  .footer code{background:transparent;padding:0;color:var(--ink-2);white-space:normal}
+
+  @media (max-width:1080px){
+    :root{--sidebar:0px}
+    .sidebar{position:static;width:auto;height:auto;border-right:none;border-bottom:1px solid var(--line);padding:18px 20px}
+    nav{display:flex;flex-wrap:wrap;gap:4px}
+    nav a{background:var(--panel-2);border:1px solid var(--line)}
+    .nav-label{width:100%;margin:12px 0 4px}
+    .side-foot{display:none}
+    main{margin-left:0;padding:26px 20px 60px}
+    .hero{padding:30px 24px 26px;border-radius:18px}
+    .hero h1{font-size:30px}
+    .kpis{grid-template-columns:repeat(3,1fr)}
+    .g2,.g3,.g4{grid-template-columns:1fr}
+    .timeline{grid-template-columns:1fr;gap:16px}
+    .timeline::before{display:none}
+    .phase{padding-top:0;padding-left:26px}
+    .phase::before{top:4px}
+    .footer{margin-left:0;padding:22px 20px 40px}
+  }
+  @media (max-width:560px){
+    .kpis{grid-template-columns:repeat(2,1fr)}
+    .hero h1{font-size:26px}
+    .sec-head h2{font-size:21px}
+    .lede{font-size:18px}
+  }
+  @media print{
+    .sidebar,#progress,.theme-btn{display:none}
+    main,.footer{margin-left:0;max-width:none;padding:0}
+    body{background:#fff}
+    .hero{box-shadow:none}
+    section{break-inside:avoid}
+    .card,.table-wrap,.code{box-shadow:none}
+  }
+</style>
+</head>
+<body>
+<div id="progress"></div>
+
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-mark">AI</div>
+    <div>
+      <b>全能教学智能体</b>
+      <span>方案总览 · Agent OS</span>
+    </div>
+  </div>
+
+  <div class="nav-label">阅读路径</div>
+  <nav id="toc">
+    <a href="#s01"><em>01</em><span>结论先行</span></a>
+    <a href="#s02"><em>02</em><span>两个项目</span></a>
+    <a href="#s03"><em>03</em><span>两个智能体</span></a>
+    <a href="#s04"><em>04</em><span>融合底座 v1.1</span></a>
+    <a href="#s05"><em>05</em><span>Agent OS v2.0</span></a>
+    <a href="#s06"><em>06</em><span>全部决策</span></a>
+    <a href="#s07"><em>07</em><span>风险与边界</span></a>
+    <a href="#s08"><em>08</em><span>下一步 A0</span></a>
+    <a href="#s09"><em>09</em><span>阶段一已落地：工作台并入</span></a>
+    <a href="#s10"><em>10</em><span>阶段二已落地：智能体 A0</span></a>
+    <a href="#s11"><em>11</em><span>A1 已落地：章节/批量/跨域</span></a>
+    <a href="#s12"><em>12</em><span>A2 已落地：子 Agent 派发</span></a>
+    <a href="#s13"><em>13</em><span>A3 已落地：课件上传</span></a>
+    <a href="#s14"><em>14</em><span>A3+ 已落地：批量确认 / 并发</span></a>
+    <a href="#s15"><em>15</em><span>演示页：生命周期 + 多 Agent 现状</span></a>
+    <a href="#s16"><em>16</em><span>A4 已落地：任务图（只读 DAG）</span></a>
+    <a href="#s17"><em>17</em><span>A5 已落地：动态扇出 + 重试</span></a>
+    <a href="#s18"><em>18</em><span>A6 已落地：接话 + 模糊课程名</span></a>
+    <a href="#s19"><em>19</em><span>A7 已落地：配置即 Agent 真正生效</span></a>
+    <a href="#s20"><em>20</em><span>A8 已落地：对话附件 = 上传 + 建档</span></a>
+    <a href="#s21"><em>21</em><span>任务图总预算：不无限挡 SSE</span></a>
+    <a href="#s22"><em>22</em><span>P0 已落地：班级 / 学生只读域</span></a>
+    <a href="#s23"><em>23</em><span>P1 已落地：作业域（第二个写域 + 跨域一句话）</span></a>
+    <a href="#s24"><em>24</em><span>P2 已落地：审计 + dry-run + 第一个 R3</span></a>
+    <a href="#s25"><em>25</em><span>P3 已落地：工作台 6 模板 + 产物卡</span></a>
+    <a href="#s26"><em>26</em><span>P4 已落地：知识检索 + 产物 / 来源卡</span></a>
+    <a href="#s27"><em>27</em><span>P5 已落地：跨会话记忆 + 路由评测 + 运行统计</span></a>
+    <a href="#s28"><em>28</em><span>模板草稿兜底：模型没配时也能产出可审核草稿</span></a>
+    <a href="#s29"><em>29</em><span>P6 已落地：24 模板 / 跨域写 / 回滚 / 断点恢复</span></a>
+    <a href="#s30"><em>30</em><span>P7 已落地：统一执行网关 / scopes / 预算 / 任务记录</span></a>
+    <a href="#s31"><em>31</em><span>P8 已落地：回滚观测 / 子任务弹窗 / 路由修复</span></a>
+    <a href="#s32"><em>32</em><span>P9 三大缺口：通知/考试/测验 + 工作台拆表 + Planner/评测</span></a>
+    <a href="#s33"><em>33</em><span>P9 收口：JDK 编译修复 + 8080 重启 + 工作台真机联调</span></a>
+    <a href="#s34"><em>34</em><span>bug 修复 + 工作台班级全景（课表/值日/座位/成绩/作业/档案）</span></a>
+    <a href="#s35"><em>35</em><span>P10 作业批改：提交情况 + 人工评分（2026-11-21）</span></a>
+    <a href="#s36"><em>36</em><span>P10 收口 2：考试成绩统计 exam.results（2026-11-21 晚）</span></a>
+    <a href="#s37"><em>37</em><span>聊天消息 + 消息总线 + 删除首页（后被 §39 群聊取代）</span></a>
+    <a href="#s38"><em>38</em><span>回复里的「核对入口」链接（2026-11-22）</span></a>
+    <a href="#s39"><em>39</em><span>消息改成群聊：多群 + 教学 / 通知机器人（2026-11-22）</span></a>
+    <a href="#s40"><em>40</em><span>群聊拉真实学生 + 学生账号实测 + 两级布局（2026-11-23）</span></a>
+    <a href="#s41"><em>41</em><span>真实账号好友 + 私聊 + 多机器人（2026-11-23）</span></a>
+    <a href="#s42"><em>42</em><span>群内多机器人 + 自动发言（2026-11-23）</span></a>
+    <a href="#s43"><em>43</em><span>学生专属智能体：错题 / 学情 / 规划 / 自测（2026-11-24）</span></a>
+    <a href="#s44"><em>44</em><span>接入真实大模型：Agnes agnes-2.5-flash（2026-11-24）</span></a>
+    <a href="#s45"><em>45</em><span>删掉规则/模板回复兜底：不可用就直说（2026-11-25）</span></a>
+    <a href="#s46"><em>46</em><span>考试能建能组卷能发布，作业能改能删（2026-11-29）</span></a>
+    <a href="#s47"><em>47</em><span>教学班写入：建 / 改名 / 加学生 / 移除 / 归档（2026-11-30）</span></a>
+    <a href="#s48"><em>48</em><span>题库写 / 教研活动 / 教研任务：三块写操作接上（2026-12-01）</span></a>
+    <a href="#s49"><em>49</em><span>论坛 + 课程资源打通：4 个工具、6 个真 bug（2026-12-02）</span></a>
+    <a href="#s50"><em>50</em><span>教学域写能力全套：37 个工具、3 个 Java 端点、真机验证（2026-12-02）</span></a>
+    <a href="#s51"><em>51</em><span>两段式路由（模型兜底）+ 教师画像 / 定时报告（2026-12-02）</span></a>
+    <a href="#s52"><em>52</em><span>确认卡影响面 + 全局主智能体入口（2026-12-02）</span></a>
+    <a href="#s53"><em>53</em><span>/agent 真机端到端验收 + 修掉三个真 bug（2026-12-02）</span></a>
+    <a href="#s54"><em>54</em><span>课程归档 / 恢复 + 教学班恢复（2026-12-03）</span></a>
+  </nav>
+
+  <div class="side-foot">
+    <div class="side-meta">2026-11-16<br>v2.0 · 本机开发</div>
+    <button class="theme-btn" id="themeBtn" type="button">◐ 深色</button>
+  </div>
+</aside>
+
+<main>
+  <header class="hero">
+    <div class="eyebrow">Hermes 执行记录 · 方案总览</div>
+    <h1>全能教学智能体</h1>
+    <p class="sub">workstation-teacher × vtr-class 融合：从两个聊天框，走到一个平台操作层。用户只需要说话，剩下的交给状态机、工具和权限。</p>
+    <div class="chips">
+      <span class="chip"><b>2026-11-16</b></span>
+      <span class="chip">LangGraph + Deep Research</span>
+      <span class="chip">配置即 Agent</span>
+      <span class="chip">312 接口 → 103 工具</span>
+      <span class="chip">除登录外全可代办</span>
+    </div>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi"><div class="v">413</div><div class="l">VTR 索引文件</div></div>
+    <div class="kpi"><div class="v">15,201</div><div class="l">符号节点</div></div>
+    <div class="kpi"><div class="v">312</div><div class="l">业务接口</div></div>
+    <div class="kpi"><div class="v">45</div><div class="l">任务级工具</div></div>
+    <div class="kpi"><div class="v">24</div><div class="l">教学模板</div></div>
+    <div class="kpi"><div class="v">10–12<span style="font-size:14px">周</span></div><div class="l">全职预估</div></div>
+  </div>
+
+  <!-- 01 -->
+  <section id="s01">
+    <div class="sec-head">
+      <div class="sec-num">01</div>
+      <div>
+        <h2>结论先行</h2>
+        <p>这份方案要解决的不是“接一个模型”，而是“让智能体真的能办事”。</p>
+      </div>
+    </div>
+
+    <p class="lede">智能体不是平台里的一个聊天页，而是平台的操作层。</p>
+
+    <div class="grid g3">
+      <div class="card blue">
+        <div class="k">判断一</div>
+        <h3>合契约，不合后端</h3>
+        <p>两个项目真正的差异不在模型调用，而在“任务定义 + 上下文供给”。统一到一份 Agent 配置，比合并两套后端便宜一个数量级。</p>
+      </div>
+      <div class="card purple">
+        <div class="k">判断二</div>
+        <h3>加操作层，不加聊天框</h3>
+        <p>智能体要能创建课程、导入名单、布置作业、发通知。它不是“问问答答”，而是替用户点完那些页面。</p>
+      </div>
+      <div class="card teal">
+        <div class="k">判断三</div>
+        <h3>让状态机办事</h3>
+        <p>“建课 → 建章 → 传课件 → 发布”有依赖、会失败、要确认。LangGraph 的 checkpoint 和 interrupt 正好对上。</p>
+      </div>
+    </div>
+
+    <div class="callout ok">
+      <span class="tag teal">边界</span>
+      <b>登录、注册、找回密码、改密、身份审核不做。</b>
+      其余业务——课程、章节、课件、班级、学生、作业、考试、活动、通知、教研、论坛、资源、工作台——都可以走对话。
+    </div>
+
+    <div class="callout info">
+      <span class="tag">三条原则</span>
+      <b>可确认</b>（写操作先预览再执行） · <b>可回滚</b>（能补偿的记反向动作） · <b>可审计</b>（谁、哪个会话、改了什么）。
+    </div>
+  </section>
+
+  <!-- 02 -->
+  <section id="s02">
+    <div class="sec-head">
+      <div class="sec-num">02</div>
+      <div>
+        <h2>两个项目是什么</h2>
+        <p>一个是学校平台，一个是单教师离线工作台。它们的强项几乎互补。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div class="card blue">
+        <div class="k">vtr-class · 虚拟教研室</div>
+        <h3>多用户教学平台</h3>
+        <p>Spring Boot + MySQL + Redis + Vue3。35 个 Controller、312 个接口，覆盖学校、班级、课程、课件、作业、教研活动。</p>
+        <div class="decisions">
+          <span class="tag">强项：RAG / 来源 / 工具 / 审核 / 权限</span>
+          <span class="tag amber">弱项：任务硬编码 / 无班级上下文</span>
+        </div>
+      </div>
+      <div class="card teal">
+        <div class="k">workstation-teacher · 教师工作台</div>
+        <h3>单教师离线工作台</h3>
+        <p>一个 <code>index.html</code>，7,946 行，双击即用。班级、学生、成绩、作业、考勤、座位、值日全在浏览器里。</p>
+        <div class="decisions">
+          <span class="tag teal">强项：24 模板 / 上下文 / 脱敏 / 模板资产</span>
+          <span class="tag amber">弱项：无知识库 / 无工具 / 数据孤岛</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrap" style="margin-top:16px">
+      <table>
+        <thead><tr><th>维度</th><th>vtr-class</th><th>workstation-teacher</th></tr></thead>
+        <tbody>
+          <tr><td><b>本质</b></td><td>面向学校的多用户教学平台</td><td>面向单个教师的离线班级工作台</td></tr>
+          <tr><td><b>形态</b></td><td>Spring Boot + MySQL + Redis + Vue3</td><td>1 个 HTML（7,946 行 / 约 700KB）</td></tr>
+          <tr><td><b>数据</b></td><td>学校 / 班级 / 课程 / 课件 / 作业 / 教研，服务端</td><td>班级 / 学生 / 成绩 / 作业 / 考勤 / 座位，localStorage</td></tr>
+          <tr><td><b>智能体</b></td><td>课程级教研 Agent：RAG + 工具 + 审校 + 审核</td><td>教师文案 Agent：模板 + 上下文 + 脱敏 + 流式</td></tr>
+          <tr><td><b>真正值钱的东西</b></td><td>知识库、来源标注、审核流、权限</td><td>24 个模板、6 个上下文构造器</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout warn">
+      <span class="tag amber">注意</span>
+      CodeGraph 对 VTR 索引了 413 个文件、15,201 个节点、33,803 条边；工作台是单文件内联脚本，CodeGraph 只能识别 6 个节点，因此工作台部分改用源码分段阅读补齐。结论仍基于源码，不是猜测。
+    </div>
+  </section>
+
+  <!-- 03 -->
+  <section id="s03">
+    <div class="sec-head">
+      <div class="sec-num">03</div>
+      <div>
+        <h2>两个智能体差在哪</h2>
+        <p>一个会查资料、会审核；一个懂班级、会写材料。它们缺的正好是对方有的。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div class="card">
+        <div class="k">VTR · 课程级教研 Agent</div>
+        <h3>调用链</h3>
+        <div class="flow">
+          <div class="flow-item"><h4>POST /api/ai/teaching-agent</h4><p>课程 ID、章节、任务类型进入。</p></div>
+          <div class="flow-item"><h4>任务白名单 + 课程权限</h4><p>6 种任务写死在 Java：辅导 / 教案 / 出题 / 学情 / 知识图谱 / 大纲。</p></div>
+          <div class="flow-item t"><h4>RAG 检索</h4><p>1000 字切片、重叠 150、取 6 片 / 12k 字，TF-IDF + 向量混合，阈值 0.35。</p></div>
+          <div class="flow-item t"><h4>KimiAiService</h4><p>2,556 行。路由 DIRECT / RAG / WEB_SEARCH / RAG_AND_WEB。</p></div>
+          <div class="flow-item p"><h4>工具与审校</h4><p>联网搜索最多 3 轮、解题 Agent、审校 + 返修。</p></div>
+          <div class="flow-item a"><h4>产物落库</h4><p><code>AiAgentArtifact</code>，默认 PENDING_REVIEW，教师审核。</p></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="k">工作台 · 教师文案 Agent</div>
+        <h3>调用链</h3>
+        <div class="flow">
+          <div class="flow-item"><h4>24 个模板 → 表单</h4><p>备课、课件、作业、评语、家长沟通、班会……</p></div>
+          <div class="flow-item t"><h4>6 个上下文构造器</h4><p>教师、班级、学生、考试、班主任班级、班主任学生。</p></div>
+          <div class="flow-item t"><h4>sysPrompt 人设</h4><p>学科教学助理 + 5 条写作 / 隐私规则。</p></div>
+          <div class="flow-item p"><h4>Mask 脱敏</h4><p>学生姓名 → 【学生07】，返回后按 sid 还原。</p></div>
+          <div class="flow-item"><h4>AIC.stream</h4><p>OpenAI 兼容 / Anthropic，流式、可中断、多服务商。</p></div>
+          <div class="flow-item a"><h4>聊天 / 批量 / 回写</h4><p>批量评语逐人写回学生档案。</p></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrap" style="margin-top:16px">
+      <table>
+        <thead><tr><th>维度</th><th>VTR Agent</th><th>工作台 Agent</th><th>能否统一</th></tr></thead>
+        <tbody>
+          <tr><td><b>入口</b></td><td>服务端 /api/ai/teaching-agent</td><td>浏览器模板 → 直连模型</td><td><span class="tag teal">可</span></td></tr>
+          <tr><td><b>任务定义</b></td><td>Java 枚举硬编码 6 种</td><td>24 个模板对象，数据驱动</td><td><span class="tag teal">以模板为准</span></td></tr>
+          <tr><td><b>上下文</b></td><td>课程文档片段 + 会话</td><td>班级 / 学生 / 考试 / 作业 / 点评</td><td><span class="tag amber">接口可统一</span></td></tr>
+          <tr><td><b>知识库</b></td><td>RAG，带来源</td><td>无</td><td><span class="tag teal">VTR 提供</span></td></tr>
+          <tr><td><b>工具</b></td><td>联网、算式校验、解题</td><td>无</td><td><span class="tag teal">VTR 提供</span></td></tr>
+          <tr><td><b>质量闭环</b></td><td>审校 + 返修 + 人工审核</td><td>老师自己改</td><td><span class="tag teal">产物契约</span></td></tr>
+          <tr><td><b>存储</b></td><td>MySQL，可审核</td><td>localStorage / 回写档案</td><td><span class="tag amber">要决策</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout info">
+      <span class="tag">核心结论</span>
+      要统一的不是“模型调用”，而是 <b>任务契约 + 上下文供给</b>。模型调用是最不值钱的一层。
+    </div>
+  </section>
+
+  <!-- 04 -->
+  <section id="s04">
+    <div class="sec-head">
+      <div class="sec-num">04</div>
+      <div>
+        <h2>融合底座 v1.1</h2>
+        <p>先把工作台装进 VTR、把数据入库、把产物接上审核。这是后面“全能智能体”的地基。</p>
+      </div>
+    </div>
+
+    <div class="arch">
+      <div class="arch-layer">
+        <div class="label">前端 · Vue3</div>
+        <div class="arch-row">
+          <div class="box brand"><b>/workbench 教师工作台</b>iframe 嵌入，24 模板，表单只提交 specId + inputs</div>
+          <div class="box"><b>/courseware 课程页</b>保留现有 AI Drawer，后续切同一套 Agent</div>
+          <div class="box"><b>登录 / 导航 / 审核</b>VTR 统一负责</div>
+        </div>
+      </div>
+      <div class="arrow">▼</div>
+      <div class="arch-layer">
+        <div class="label">VTR 后端 · 只加薄层</div>
+        <div class="arch-row">
+          <div class="box"><b>WorkbenchController</b>GET / PUT /api/workbench/state</div>
+          <div class="box"><b>AgentSpecController</b>GET /api/ai/agent/specs</div>
+          <div class="box"><b>AgentRunController</b>POST /run 与 /run/stream</div>
+          <div class="box teal"><b>复用</b>RAG、Kimi、审核、产物</div>
+        </div>
+      </div>
+      <div class="arrow">▼</div>
+      <div class="arch-layer">
+        <div class="label">数据 · 服务端为准</div>
+        <div class="arch-row">
+          <div class="box amber"><b>teacher_workbench_state</b>JSON + version 乐观锁</div>
+          <div class="box"><b>teacher_workbench_snapshot</b>快照，可回滚</div>
+          <div class="box purple"><b>ai_agent_artifact</b>加 3 列：source_module / spec_id / scope_json</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card">
+        <div class="k">为什么是 JSON 大字段</div>
+        <h3>不拆 15 张表</h3>
+        <p>工作台有 15 个业务域、单教师单写者。JSON + 版本号是最薄的可用实现；以后要做跨教师统计，再派生分析表。</p>
+      </div>
+      <div class="card">
+        <div class="k">数据量评估</div>
+        <h3>1–5 MB</h3>
+        <p>3 个班 × 50 人 × 一学期。MySQL LONGTEXT 足够，只需把 <code>max_allowed_packet</code> 调到 16MB。</p>
+      </div>
+    </div>
+
+    <div class="code-title" style="margin-top:20px">核心表结构 <span>MySQL · 迁移脚本</span></div>
+    <pre class="code"><span class="cm">-- 工作台状态：服务端为准，localStorage 降级为缓存</span>
+CREATE TABLE teacher_workbench_state (
+  id            BIGINT PRIMARY KEY AUTO_INCREMENT,
+  teacher_id    BIGINT NOT NULL,
+  version       INT NOT NULL DEFAULT 0,
+  state_json    LONGTEXT NOT NULL,
+  schema_ver    INT NOT NULL DEFAULT 2,
+  migrated_from VARCHAR(32) NULL,
+  created_at    DATETIME NOT NULL,
+  updated_at    DATETIME NOT NULL,
+  UNIQUE KEY uk_wb_teacher (teacher_id)
+);
+
+<span class="cm">-- 产物表：让工作台的产物也能进 VTR 审核流</span>
+ALTER TABLE ai_agent_artifact
+  MODIFY course_id BIGINT NULL,
+  ADD COLUMN source_module VARCHAR(32) NOT NULL DEFAULT 'COURSE',
+  ADD COLUMN spec_id       VARCHAR(64) NULL,
+  ADD COLUMN scope_json    VARCHAR(1024) NULL;</pre>
+
+    <div class="table-wrap" style="margin-top:18px">
+      <table>
+        <thead><tr><th>方法</th><th>路径</th><th>作用</th><th>备注</th></tr></thead>
+        <tbody>
+          <tr><td>GET</td><td><code>/api/workbench/state</code></td><td>取当前教师状态</td><td>{state, version, updatedAt}</td></tr>
+          <tr><td>PUT</td><td><code>/api/workbench/state</code></td><td>保存状态</td><td>版本冲突返回 409</td></tr>
+          <tr><td>GET</td><td><code>/api/ai/agent/specs</code></td><td>拉取 spec 注册表</td><td>前端缓存 + 离线兜底</td></tr>
+          <tr><td>POST</td><td><code>/api/ai/agent/run</code></td><td>同步执行</td><td>降级 / 不支持流式</td></tr>
+          <tr><td>POST</td><td><code>/api/ai/agent/run/stream</code></td><td>SSE 流式执行</td><td>工作台默认</td></tr>
+          <tr><td>GET</td><td><code>/api/ai/agent/artifacts</code></td><td>工作台产物列表</td><td>按 scope 查</td></tr>
+          <tr><td>POST</td><td><code>/api/ai/teaching-agent/artifacts/{id}/review</code></td><td>审核</td><td>原样复用</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid g2" style="margin-top:18px">
+      <div class="card tinted">
+        <div class="k">首个场景 · 备课教案</div>
+        <h3>端到端 6 步</h3>
+        <div class="flow">
+          <div class="flow-item"><h4>选班级 → 点「备课教案」</h4><p>填课题、课时、参考课程、章节。</p></div>
+          <div class="flow-item t"><h4>POST /run/stream</h4><p>只提交 specId + inputs，不带一堆学生数据。</p></div>
+          <div class="flow-item t"><h4>服务端读 state + RAG</h4><p>班级摘要脱敏，课程切片带来源。</p></div>
+          <div class="flow-item p"><h4>流式生成</h4><p>单轮，不挂联网、不做 LLM 审校。</p></div>
+          <div class="flow-item a"><h4>落库 + 审核</h4><p>PENDING_REVIEW，课程页和工作台都能看到。</p></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="k">工期</div>
+        <h3>P0 / P1 / P2</h3>
+        <div class="timeline" style="grid-template-columns:1fr 1fr 1fr;margin-top:10px">
+          <div class="phase"><div class="p-card"><b>P0 地基</b><span>建表 / state 读写 / 路由 / Store 适配器</span><em>5–7 天</em></div></div>
+          <div class="phase"><div class="p-card"><b>P1 教案</b><span>Spec + 上下文 + RAG + 流式 + 产物</span><em>10–14 天</em></div></div>
+          <div class="phase"><div class="p-card"><b>P2 铺开</b><span>其余 23 模板 + 批量 + 审核状态</span><em>7–10 天</em></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="decisions">
+      <span class="d-pill"><b>D1</b>VTR 为主</span>
+      <span class="d-pill"><b>D2</b>可加薄接口</span>
+      <span class="d-pill"><b>D3</b>数据进 DB</span>
+      <span class="d-pill"><b>D4</b>一套模板 + 知识库 + 审核</span>
+      <span class="d-pill"><b>D5</b>先做备课教案</span>
+      <span class="d-pill"><b>D6</b>iframe</span>
+      <span class="d-pill"><b>D7</b>独立 roster</span>
+      <span class="d-pill"><b>D8</b>必须审核</span>
+      <span class="d-pill"><b>D9</b>必须流式</span>
+    </div>
+  </section>
+
+  <!-- 05 -->
+  <section id="s05">
+    <div class="sec-head">
+      <div class="sec-num">05</div>
+      <div>
+        <h2>Agent OS v2.0</h2>
+        <p>把"两个智能体融合"升级为"整个平台的操作入口"。一个主 Agent 对用户，一群子 Agent 干活。</p>
+      </div>
+    </div>
+
+    <div class="arch">
+      <div class="arch-layer">
+        <div class="label">交互层 · Vue3</div>
+        <div class="arch-row">
+          <div class="box brand"><b>全局智能体 Dock</b>右下角悬浮球，所有页面可用</div>
+          <div class="box"><b>工作台内嵌对话</b>默认带当前班级上下文</div>
+          <div class="box"><b>五种卡片</b>计划 / 工具 / 确认 / 产物 / 来源</div>
+          <div class="box"><b>斜杠命令</b>/建课 /布置作业 /发通知</div>
+        </div>
+      </div>
+      <div class="arrow">▼ HTTPS + SSE（带用户 JWT）</div>
+      <div class="arch-layer">
+        <div class="label">编排层 · agent-service（Python / FastAPI / LangGraph）</div>
+        <div class="arch-row">
+          <div class="box purple"><b>Router</b>两段式：规则/向量 → 小模型</div>
+          <div class="box brand"><b style="white-space:nowrap">主 Agent</b>唯一出入口：拆解 → 派发 → 汇总 → 回复</div>
+          <div class="box teal"><b>子 Agent Sub-agents</b>课程 / 班级 / 活动 / 作业，只执行不对话</div>
+          <div class="box"><b>Tool Gateway</b>YAML → VTR HTTP，JWT 透传</div>
+          <div class="box amber"><b>Guard</b>权限 / 风险 / 确认 / 预算 / 注入</div>
+          <div class="box"><b>Memory</b>SQLite/Postgres checkpoint + 长期记忆</div>
+        </div>
+      </div>
+      <div class="arrow">▼</div>
+      <div class="arch-layer">
+        <div class="label">业务与数据层</div>
+        <div class="arch-row">
+          <div class="box"><b>VTR Java 后端</b>35 Controller / 312 接口 / JWT / @PreAuthorize</div>
+          <div class="box"><b>AI 能力</b>RAG 检索 / 产物 / 审核</div>
+          <div class="box"><b>状态库</b>本机 SQLite，上线换 Postgres</div>
+          <div class="box"><b>审计</b>agent_run / agent_tool_call</div>
+        </div>
+      </div>
+    </div>
+
+    <h3 style="margin:26px 0 10px;font-size:18px">多 Agent 形态：主 Agent 负责制</h3>
+    <p class="lede" style="font-size:18px;margin-bottom:14px">用户只跟一个 Agent 说话；其余的都在后面干活，不抢话筒。</p>
+
+    <div class="grid g2">
+      <div class="card blue">
+        <div class="k">结构</div>
+        <h3>一个主 Agent，若干子 Agent</h3>
+        <div class="flow" style="margin-top:10px">
+          <div class="flow-item"><h4>用户 ⇄ 主 Agent</h4><p>唯一入口、唯一出口。所有消息都从这里进、从这里出。</p></div>
+          <div class="flow-item t"><h4>理解 + 拆解</h4><p>这句话要干什么？属于哪个域？是一个任务还是几个？哪些读、哪些写、谁依赖谁？</p></div>
+          <div class="flow-item t"><h4>派发 TaskBrief</h4><p>给一个或多个子 Agent 下发任务。读可并行，写必须串行。</p></div>
+          <div class="flow-item p"><h4>汇总 TaskResult</h4><p>收结构化结果，判断成功 / 失败 / 需要确认。</p></div>
+          <div class="flow-item a"><h4>组织最终回复</h4><p>统一成一段话 + 卡片，流式返回。失败也由它兜底解释。</p></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="k">分工</div>
+        <h3>四条硬规则</h3>
+        <ul class="checklist" style="margin-top:10px;gap:8px">
+          <li><span class="dot">1</span><div><b>唯一入口</b><span>用户只和主 Agent 对话，子 Agent 不暴露、不单独开聊天。</span></div></li>
+          <li><span class="dot">2</span><div><b>唯一出口</b><span>最终回复只能由主 Agent 组织，避免多个 Agent 各说各话。</span></div></li>
+          <li><span class="dot">3</span><div><b>禁止互调</b><span>子 Agent 之间不连边，所有协调都过主 Agent，杜绝网状调用。</span></div></li>
+          <li><span class="dot">4</span><div><b>只回结构</b><span>子 Agent 返回 <code>TaskResult</code>，不写"作文"，由主 Agent 决定怎么讲。</span></div></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="table-wrap" style="margin-top:16px">
+      <table>
+        <thead><tr><th>情况</th><th>主 Agent 的动作</th><th>示例</th></tr></thead>
+        <tbody>
+          <tr><td><b>单域单步</b></td><td>派 1 个子 Agent，单任务</td><td>"建一门《数据结构》"</td></tr>
+          <tr><td><b>单域多步</b></td><td>派 1 个子 Agent，子 Agent 内部多步</td><td>"建课 + 建 4 个章节"</td></tr>
+          <tr><td><b>跨域</b></td><td>拆多个子任务，读并行、写串行</td><td>"建课 + 布置作业 + 发通知"</td></tr>
+          <tr><td><b>有歧义</b></td><td>先反问，或先派只读子 Agent 查候选</td><td>"给一班发个通知"</td></tr>
+          <tr><td><b>子 Agent 失败</b></td><td>重试 / 换路径 / 回滚 / 转人工，只给一份说明</td><td>创建课程 500</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid g2" style="margin-top:16px">
+      <div>
+        <div class="code-title">TaskBrief · 主 Agent → 子 Agent</div>
+        <pre class="code">task_id          <span class="cm"># 回传对账</span>
+agent_id         <span class="cm"># course-builder …</span>
+goal             <span class="cm"># 一句话目标</span>
+inputs           <span class="cm"># 已确认的实体 ID</span>
+constraints      <span class="cm"># 只读? 可写白名单? 预算?</span>
+context_refs     <span class="cm"># 证据引用，不塞长文</span>
+risk_ceiling     <span class="cm"># R0–R3 上限</span>
+needs_confirmation</pre>
+      </div>
+      <div>
+        <div class="code-title">TaskResult · 子 Agent → 主 Agent</div>
+        <pre class="code">status           <span class="cm"># DONE/PARTIAL/NEEDS_CONFIRM/FAILED</span>
+summary          <span class="cm"># 给主 Agent 看的一句话</span>
+data             <span class="cm"># 结构化结果，如 courseId=812</span>
+artifacts        <span class="cm"># 产物 + 审核状态</span>
+tool_calls       <span class="cm"># 审计用</span>
+errors           <span class="cm"># code/message/retryable</span>
+needs_confirmation</pre>
+      </div>
+    </div>
+
+    <div class="callout ok">
+      <span class="tag teal">为什么这样设计</span>
+      <b>权限只有一个检查点、审计只有一条主链路、回复只有一个声音、出问题只有一个责任人。</b>
+      图结构上子 Agent 的出边只有一条——回到主 Agent 的 <code>collect</code>，从根上禁止互相调用。
+    </div>
+
+    <h3 style="margin:26px 0 10px;font-size:18px">为什么是 LangGraph，不是 AutoGPT</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>方案</th><th>核心机制</th><th>适不适合“能改数据”</th><th>结论</th></tr></thead>
+        <tbody>
+          <tr><td><b>AutoGPT</b></td><td>目标驱动自主循环，多 Agent 主从/优先级调度，每个都要单独配置</td><td>不可控、难恢复、写操作风险高</td><td><span class="tag red">不适合生产</span></td></tr>
+          <tr><td><b>CrewAI</b></td><td>角色扮演 + 固定流程</td><td>流程写死、权限粒度弱</td><td><span class="tag amber">适合 Demo</span></td></tr>
+          <tr><td><b>AutoGen</b></td><td>多 Agent 对话协商</td><td>对话即状态，难 checkpoint</td><td><span class="tag amber">适合研究</span></td></tr>
+          <tr><td><b>LangGraph</b></td><td>显式状态图 + checkpoint + interrupt + 子图 + 流式</td><td>写操作可暂停、可恢复、可审计</td><td><span class="tag teal">选它</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid g4" style="margin-top:16px">
+      <div class="card"><div class="k">能力一</div><h3>断点恢复</h3><p>传到一半断了，从 checkpoint 继续，不用重来。</p></div>
+      <div class="card"><div class="k">能力二</div><h3>人工中断</h3><p>发布前 interrupt()，用户确认后 resume。</p></div>
+      <div class="card"><div class="k">能力三</div><h3>子图复用</h3><p>课程、班级、活动各一张子图，互不污染。</p></div>
+      <div class="card"><div class="k">能力四</div><h3>可观测</h3><p>每一步在哪个节点、调了什么工具，都能画出来。</p></div>
+    </div>
+
+    <div class="callout info" style="margin-top:18px">
+      <span class="tag">Deep Research 改造</span>
+      <b>Plan（拆任务）→ Gather（并行读，形成证据板）→ Act（串行写，逐个人工确认）→ Verify（回读校验）</b>。
+      不是“研究完写报告”，而是“研究完真的去改系统”。
+    </div>
+
+    <h3 style="margin:26px 0 10px;font-size:18px">通式 Agent：一份 YAML 就是一个智能体</h3>
+    <div class="code-title">agents/course-builder.yaml <span>配置即 Agent，新增不改代码</span></div>
+    <pre class="code"><span class="key">id</span>: course-builder
+<span class="key">name</span>: 课程建设助手
+<span class="key">when_to_use</span>: |
+  用户要新建课程、调整课程信息、建章节、上传课件、发布课程时使用。
+  <span class="cm">不要用于：布置作业、发通知、班级名单管理。</span>
+<span class="key">model</span>:
+  <span class="key">role</span>: writer            <span class="cm"># router / planner / writer / verifier</span>
+  <span class="key">name</span>: deepseek-v4
+  <span class="key">temperature</span>: 0.2
+<span class="key">prompt</span>:
+  <span class="key">system</span>: |
+    你是 VTR 平台的课程建设助手，只做课程域的事。
+    1. 任何写操作前，先说明要做什么，并等待用户确认；
+    2. 不确定课程/班级时，先查再问，不要猜 ID；
+    3. 不编造课程名、班级名、章节名；
+    4. 学生姓名使用平台提供的脱敏占位符。
+<span class="key">tools</span>:
+  <span class="key">allow</span>: [course.*, chapter.*, courseware.*, class.list, ai.retrieve]
+  <span class="key">deny</span>:  [user.*, auth.*, admin.*]
+<span class="key">permissions</span>:
+  <span class="key">roles</span>: [TEACHER, ADMIN]
+  <span class="key">scopes</span>: [course:write, courseware:write]
+  <span class="key">data</span>: own_or_managed_courses
+<span class="key">policy</span>:
+  <span class="key">writes</span>: confirm          <span class="cm"># 全部写操作都要确认</span>
+  <span class="key">destructive</span>: confirm_twice
+  <span class="key">max_tool_calls</span>: 30
+  <span class="key">max_tokens</span>: 80000
+<span class="key">graph</span>:
+  <span class="key">type</span>: plan_gather_act_verify
+  <span class="key">max_iterations</span>: 6
+  <span class="key">verify_after_write</span>: true
+<span class="key">output</span>:
+  <span class="key">artifacts</span>: [COURSE_OUTLINE, LESSON_PLAN]</pre>
+
+    <div class="grid g3" style="margin-top:16px">
+      <div class="card"><div class="k">它是谁</div><h3>when_to_use</h3><p>路由器的判断依据，写清“什么时候用、什么时候不要用”。</p></div>
+      <div class="card"><div class="k">它能用什么</div><h3>tools.allow / deny</h3><p>能力白名单，支持通配。最终仍由 VTR 的权限校验兜底。</p></div>
+      <div class="card"><div class="k">它怎么跑</div><h3>graph / policy</h3><p>选哪张子图、迭代上限、写操作确认策略、预算。</p></div>
+    </div>
+
+    <h3 style="margin:26px 0 10px;font-size:18px">工具层：312 个接口 → 约 45 个任务级能力</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>域</th><th>工具数</th><th>代表工具</th><th>风险</th></tr></thead>
+        <tbody>
+          <tr><td>课程 / 章节 / 课件</td><td>12</td><td><code>course.create</code> · <code>chapter.create</code> · <code>courseware.upload</code></td><td><span class="tag amber">写</span></td></tr>
+          <tr><td>班级 / 学生</td><td>8</td><td><code>class.create</code> · <code>class.import_students</code></td><td><span class="tag red">批量高</span></td></tr>
+          <tr><td>作业 / 提交</td><td>7</td><td><code>assignment.create</code> · <code>submission.grade</code></td><td><span class="tag amber">写</span></td></tr>
+          <tr><td>测验 / 考试</td><td>6</td><td><code>quiz.create</code> · <code>exam.publish</code></td><td><span class="tag amber">写</span></td></tr>
+          <tr><td>活动 / 签到</td><td>6</td><td><code>activity.create</code> · <code>activity.checkin</code></td><td><span class="tag amber">写</span></td></tr>
+          <tr><td>通知</td><td>4</td><td><code>notice.draft</code> · <code>notice.publish</code></td><td><span class="tag red">群发</span></td></tr>
+          <tr><td>教研 / 论坛</td><td>4</td><td><code>research.create</code> · <code>forum.reply</code></td><td><span class="tag amber">写</span></td></tr>
+          <tr><td>资源 / 文件</td><td>3</td><td><code>file.upload</code> · <code>file.export</code></td><td><span class="tag amber">写</span></td></tr>
+          <tr><td>知识检索</td><td>2</td><td><code>ai.retrieve</code> · <code>ai.course_summary</code></td><td><span class="tag teal">读</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid g2" style="margin-top:18px">
+      <div class="card">
+        <div class="k">路由</div>
+        <h3>两段式，先便宜后准确</h3>
+        <div class="flow">
+          <div class="flow-item"><h4>0 · 斜杠命令</h4><p>明确动词直接命中，跳过路由。</p></div>
+          <div class="flow-item t"><h4>1 · 规则 + 向量召回</h4><p>从 30 个模板里取 Top 3。</p></div>
+          <div class="flow-item t"><h4>2 · 小模型分类</h4><p>带 when_to_use / examples 判断。</p></div>
+          <div class="flow-item a"><h4>3 · 置信度分支</h4><p>≥0.75 执行；0.45–0.75 反问；&lt;0.45 通用助手。</p></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="k">子 Agent 内部</div>
+        <h3>Plan → Gather → Act → Verify</h3>
+        <div class="flow">
+          <div class="flow-item"><h4>plan</h4><p>拆步骤，标注读 / 写，输出结构化计划。</p></div>
+          <div class="flow-item t"><h4>gather</h4><p>并行只读，形成证据板，解决“不知道 ID”。</p></div>
+          <div class="flow-item a"><h4>act</h4><p>串行写，每个写操作前 interrupt 确认。</p></div>
+          <div class="flow-item p"><h4>verify</h4><p>回读校验 postconditions，失败回 plan，最多 2 次。</p></div>
+        </div>
+      </div>
+    </div>
+
+    <h3 style="margin:26px 0 10px;font-size:18px">写操作安全模型</h3>
+    <div class="grid g4">
+      <div class="card red"><div class="k">权限</div><h3>JWT 透传</h3><p>不存密码、不签 token、不持管理员密钥。最终由 VTR 的 @PreAuthorize 裁决。</p></div>
+      <div class="card amber"><div class="k">分级</div><h3>R0–R3</h3><p>只读直接执行；写操作全部确认；删除 / 群发两次确认。</p></div>
+      <div class="card blue"><div class="k">审计</div><h3>agent_run / tool_call</h3><p>谁、哪个会话、调了什么、参数、结果、谁确认。</p></div>
+      <div class="card purple"><div class="k">注入</div><h3>资料区隔离</h3><p>文档 / 帖子只进资料区，不能当指令；写操作必须人确认。</p></div>
+    </div>
+
+    <div class="table-wrap" style="margin-top:14px">
+      <table>
+        <thead><tr><th>级别</th><th>例子</th><th>策略</th><th>前端表现</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag gray">R0 只读</span></td><td>查课程、查班级、查成绩</td><td>直接执行</td><td>工具卡（灰）</td></tr>
+          <tr><td><span class="tag teal">R1 草稿</span></td><td>拟通知、生成教案、建草稿作业</td><td>确认一次</td><td>产物卡 + 确认</td></tr>
+          <tr><td><span class="tag amber">R2 写入</span></td><td>建课程、加学生、传课件</td><td>确认一次</td><td>确认卡（参数 + 影响）</td></tr>
+          <tr><td><span class="tag red">R3 破坏性</span></td><td>删除课程、移除学生、群发通知</td><td>确认两次 + 输入名称</td><td>红色确认卡 + dry-run</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="margin:26px 0 10px;font-size:18px">交互：一个对话框 + 五种卡片</h3>
+    <div class="grid g2">
+      <div class="card">
+        <div class="k">SSE 事件</div>
+        <h3>前端要知道什么</h3>
+        <div class="code" style="padding:14px 16px;font-size:12px">
+event: token        <span class="cm">// 逐字输出</span>
+event: plan         <span class="cm">// 步骤 + 风险</span>
+event: tool_start   <span class="cm">// 调了什么</span>
+event: tool_result  <span class="cm">// 结果摘要</span>
+event: interrupt    <span class="cm">// 等用户确认</span>
+event: artifact     <span class="cm">// 产物 + 审核状态</span>
+event: done         <span class="cm">// runId + 耗时</span>
+event: error        <span class="cm">// 可重试标记</span></div>
+      </div>
+      <div class="card">
+        <div class="k">卡片</div>
+        <h3>把“黑箱”拆开给用户看</h3>
+        <p><b>计划卡</b>：步骤与风险 · <b>工具卡</b>：调了什么、结果 · <b>确认卡</b>：参数、影响面、dry-run · <b>产物卡</b>：预览 / 下载 / 去审核 · <b>来源卡</b>：文档名 / 章节 / 片段。</p>
+      </div>
+    </div>
+
+    <h3 style="margin:26px 0 10px;font-size:18px">落地节奏</h3>
+    <div class="timeline">
+      <div class="phase"><div class="p-card"><b>A0 骨架</b><span>聊天 + 只读 + 审计 + Router + 10 个只读工具</span><em>1.5–2 周</em></div></div>
+      <div class="phase"><div class="p-card"><b>A1 写操作</b><span>课程 / 班级 / 活动，确认卡 + dry-run</span><em>2–3 周</em></div></div>
+      <div class="phase"><div class="p-card"><b>A2 多步</b><span>跨域任务：主 Agent 拆解派发 + 子 Agent Plan/Gather/Act/Verify</span><em>2–3 周</em></div></div>
+      <div class="phase"><div class="p-card"><b>A3 工作台/RAG</b><span>24 模板转 YAML + 知识检索 + 产物审核</span><em>2 周</em></div></div>
+      <div class="phase"><div class="p-card"><b>A4 记忆/运营</b><span>教师画像 + 定时报告 + 评测集 + 成本面板</span><em>2 周</em></div></div>
+    </div>
+
+    <div class="decisions">
+      <span class="d-pill"><b>D10</b>仅本机开发 / SQLite</span>
+      <span class="d-pill"><b>D11</b>分层路由</span>
+      <span class="d-pill"><b>D12</b>写操作全部确认</span>
+      <span class="d-pill"><b>D13</b>课程建设先行</span>
+      <span class="d-pill"><b>D14</b>主 Agent 负责制</span>
+    </div>
+  </section>
+
+  <!-- 06 -->
+  <section id="s06">
+    <div class="sec-head">
+      <div class="sec-num">06</div>
+      <div>
+        <h2>全部决策记录</h2>
+        <p>三轮讨论，14 个决定。后续实现以这张表为准。</p>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>问题</th><th>选择</th><th>落地影响</th></tr></thead>
+        <tbody>
+          <tr><td><b>D1</b></td><td>主形态</td><td>VTR 为主，工作台作模块</td><td>/workbench 路由；VTR 管登录、导航、审核</td></tr>
+          <tr><td><b>D2</b></td><td>后端边界</td><td>可以加薄接口</td><td>不重写 KimiAiService；3 个 Controller + 1 张表</td></tr>
+          <tr><td><b>D3</b></td><td>数据归属</td><td>必须进 VTR 数据库</td><td>localStorage 降级为缓存；服务端为准</td></tr>
+          <tr><td><b>D4</b></td><td>智能体重点</td><td>模板资产 + 知识库 + 审核流</td><td>AgentSpec → Agent Template</td></tr>
+          <tr><td><b>D5</b></td><td>首个场景</td><td>备课教案</td><td>第一条端到端链路</td></tr>
+          <tr><td><b>D6</b></td><td>嵌入方式</td><td>阶段一 iframe</td><td>public/workbench，同源读 vtr_auth</td></tr>
+          <tr><td><b>D7</b></td><td>班级/学生映射</td><td>保持独立 roster</td><td>不建 User 映射，只存可选 vtrCourseId</td></tr>
+          <tr><td><b>D8</b></td><td>教案审核</td><td>必须审核</td><td>一律 PENDING_REVIEW，无自审自动通过</td></tr>
+          <tr><td><b>D9</b></td><td>流式</td><td>第一版必须</td><td>新增 /run/stream，P1 +3–4 天</td></tr>
+          <tr><td><b>D10</b></td><td>部署</td><td>仅本机开发</td><td>SQLite checkpointer；Vite 加 /agent 代理</td></tr>
+          <tr><td><b>D11</b></td><td>模型</td><td>分层路由</td><td>embedding 召回 → flash 选模板 → v4 生成</td></tr>
+          <tr><td><b>D12</b></td><td>写操作确认</td><td>全部确认</td><td>R1/R2 一次，R3 两次；无静默写入</td></tr>
+          <tr><td><b>D13</b></td><td>首个域</td><td>课程建设</td><td>A0/A1 只开课程 / 章节 / 课件</td></tr>
+          <tr><td><b>D14</b></td><td>多 Agent 形态</td><td>主 Agent 负责制（Orchestrator-Worker）</td><td>主 Agent 唯一出入口，拆解/派发/汇总/回复；子 Agent 只执行、不对话、禁止互调、回结构化 <code>TaskResult</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 07 -->
+  <section id="s07">
+    <div class="sec-head">
+      <div class="sec-num">07</div>
+      <div>
+        <h2>风险与边界</h2>
+        <p>“全能”是产品赌注，不是技术保证。先把失败路径写清楚。</p>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>风险</th><th>说明</th><th>对策</th></tr></thead>
+        <tbody>
+          <tr><td><b>预期过高</b></td><td>长尾任务一定会有失败</td><td>明示能力矩阵；失败时给“转到对应页面”的按钮</td></tr>
+          <tr><td><b>工具爆炸</b></td><td>312 接口不可能都做成工具</td><td>任务级 + 复合工具；按域逐步开放</td></tr>
+          <tr><td><b>写操作事故</b></td><td>模型选错课程 / 班级</td><td>强制先查后写；确认卡展示影响面；R3 二次确认</td></tr>
+          <tr><td><b>权限漏洞</b></td><td>Agent 放大用户权限</td><td>JWT 透传 + VTR 最终裁决 + 禁止 auth/admin 工具</td></tr>
+          <tr><td><b>注入攻击</b></td><td>文档 / 帖子里的恶意指令</td><td>资料区与指令区隔离；写操作必须确认</td></tr>
+          <tr><td><b>延迟与成本</b></td><td>多步 + 多工具很贵</td><td>并行读、缓存、预算上限、便宜模型做路由</td></tr>
+          <tr><td><b>部署复杂度</b></td><td>多一个 Python 进程</td><td>本机一条命令启动；上线再容器化</td></tr>
+          <tr><td><b>评测缺失</b></td><td>改提示词就退化</td><td>每域黄金任务集 + CI 回归</td></tr>
+          <tr><td><b>多 Agent 失控</b></td><td>子 Agent 互相调用、抢活、各说各话</td><td>主 Agent 负责制：唯一出入口、子 Agent 禁止互调、只回结构化 TaskResult</td></tr>
+          <tr><td><b>数据隐私</b></td><td>学生数据进 Agent / 模型</td><td>发送前脱敏；审计留痕；不落第三方</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout danger">
+      <span class="tag red">交互风险</span>
+      “全能” + “全部确认”会让老师点很多次。缓解办法：<b>计划卡一次确认整批步骤</b>（每步仍可展开、可取消），以及 <code>/建课</code>、<code>/布置作业</code> 这类斜杠命令走确定性入口。
+    </div>
+
+    <div class="callout warn">
+      <span class="tag amber">明确不做</span>
+      不重写 KimiAiService · 不把工作台 15 个域拆成几十张表 · 不做多教师共同编辑 · 不把工作台学生批量注册成 VTR 用户 · 不做“流式 + 联网 + LLM 审校”同时发生 · 不接手 VTR 部署运维。
+    </div>
+  </section>
+
+  <!-- 08 -->
+  <section id="s08">
+    <div class="sec-head">
+      <div class="sec-num">08</div>
+      <div>
+        <h2>下一步：A0 工程骨架</h2>
+        <p>只做课程域，只读为主，先把“能聊、能查、能审计”跑通。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><b>agent-service 骨架</b><span>FastAPI + SSE + LangGraph + SQLite checkpointer；主 Agent + 1 个课程子 Agent</span></div></li>
+          <li><span class="dot">2</span><div><b>10 个只读 + 3 个写工具</b><span>course / chapter / class / courseware / ai.retrieve</span></div></li>
+          <li><span class="dot">3</span><div><b>全局对话壳</b><span>悬浮球 + SSE 解析 + 确认卡，先只支持课程域</span></div></li>
+          <li><span class="dot">4</span><div><b>30 条黄金意图</b><span>20 条该进课程 Agent，10 条该被拒绝 / 转人工</span></div></li>
+        </ul>
+      </div>
+      <div>
+        <div class="code-title">agent-service/ <span>本机可直接跑</span></div>
+        <pre class="code">app/
+  main.py                     <span class="cm">FastAPI + SSE</span>
+  graph/main_agent.py         <span class="cm">主图：route→plan→dispatch→collect→decide→respond</span>
+  graph/contracts.py          <span class="cm">TaskBrief / TaskResult</span>
+  graph/sub_agent.py          <span class="cm">子 Agent 通用装配器（读 YAML）</span>
+  graph/domains/course.py     <span class="cm">课程域子图</span>
+  agents/course-builder.yaml
+  tools/registry.py
+  tools/course.yaml
+  guard/policy.py
+  memory/checkpoint.py        <span class="cm">SQLite / 可换 Postgres</span>
+  routing/router.py
+evals/golden_intents.yaml
+requirements.txt</pre>
+      </div>
+    </div>
+
+    <div class="callout ok" style="margin-top:18px">
+      <span class="tag teal">A0 验收</span>
+      <code>/建课</code> 与自然语言"帮我建一门《数据结构》"都能走到 <code>course.create</code> 确认卡；确认后 VTR 课程列表出现新课；审计表有记录；全程只有主 Agent 对用户说话。
+    </div>
+
+    <div class="callout info">
+      <span class="tag">完整文档</span>
+      本页是总览。完整方案、SQL、YAML、接口契约、风险表在原文件：
+      <code>Hermes执行记录-2026-11-16-教师工作台与VTR智能体融合方案.md</code>（3,085 行）。
+    </div>
+  </section>
+  <!-- 09 -->
+  <section id="s09">
+    <div class="sec-head">
+      <div class="sec-num">09</div>
+      <div>
+        <h2>阶段一已落地：教师工作台并入 VTR</h2>
+        <p>2026-11-16。途径 D1/D3/D6/D7/D10。VTR 为主，工作台作 <code>/workbench</code> 模块；工作台数据进 VTR 数据库；iframe 嵌入；班级/学生保持独立 roster；仅本机开发。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">后端</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>新增实体 <code>TeacherWorkbenchState</code>（表 <code>teacher_workbench_state</code>）：<code>teacher_id</code> 唯一约束、<code>version</code> 乐观锁、<code>state_json</code> LONGTEXT、<code>schema_ver</code>。</div></li>
+          <li><span class="dot">2</span><div><code>WorkbenchStateService</code>：GET 返回当前版本；PUT 校验 JSON ≤8MB、版本不一致返回 409；读取失败降级为空状态（localStorage 兜底）。</div></li>
+          <li><span class="dot">3</span><div><code>WorkbenchController</code>：<code>GET/PUT /api/workbench/state</code>，角色限制，只能读写自己的 <code>teacher_id</code>。</div></li>
+          <li><span class="dot">4</span><div><code>AiAgentArtifact</code>：<code>course_id</code> 置空，新增 <code>source_module</code>/<code>spec_id</code>/<code>scope_json</code> + 索引，非课程域产物进入审核流。</div></li>
+          <li><span class="dot">5</span><div>迁移 SQL：<code>vtr-backend/docs/2026-11-16-workbench.sql</code>。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">前端</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>public/workbench/index.html</code> 从工作台复制，新增 <code>WB</code> 云端同步模块：自动拉取云端 state、700ms 防抖 PUT、409 重新拉取、离线徽标。</div></li>
+          <li><span class="dot">2</span><div><code>WorkbenchView.vue</code>：iframe 容器 + 加载遮罩 + 10s 兜底 + 重新载入/新窗口；路由 <code>/workbench</code>；菜单“教师工作台”。</div></li>
+          <li><span class="dot">3</span><div><code>AppLayout.vue</code> 在 <code>/agent</code>、<code>/workbench</code> 隐藏原悬浮助手。</div></li>
+        </ul>
+        <div class="callout ok" style="margin-top:14px">
+          <span class="tag teal">验证</span>
+          <code>mvn -o compile</code> 成功；<code>npm run build</code> 成功；curl 验证 GET（version 0）/ PUT（version 1）/ 409（stale 拒绝）；Chrome headless 登录后打开 <code>/workbench</code>：不再显示 welcome、出现云端班级名、“云端测试班”、<code>wbSync</code> 徽标；iframe <code>save()</code> 推送后 DB <code>version=3</code>。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 -->
+  <section id="s10">
+    <div class="sec-head">
+      <div class="sec-num">10</div>
+      <div>
+        <h2>阶段二已落地：智能体骨架与课程建设（A0 完成）</h2>
+        <p>2026-11-16。途径 D2/D4/D5/D9/D12/D14。主 Agent 负责制；独立 Agent 服务；配置即 Agent；全量业务 API；首个业务域：课程建设；第一版必须流式。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">Agent 服务（端口 8100）</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>app/main.py</code>：FastAPI + SSE，<code>/api/agent/run/stream</code>、<code>/api/agent/confirm/stream</code>、<code>/health</code>、<code>/api/agent/tools</code>；JWT 透传，<code>user_id</code> 仅做会话隔离。</div></li>
+          <li><span class="dot">2</span><div><code>app/graph/main_agent.py</code>：LangGraph 主图 <code>route→plan→(只读 execute / 写 confirm)→respond</code>；写后自动回读校验（<code>verified</code> 事件）；SSE token 分片流式输出。</div></li>
+          <li><span class="dot">3</span><div><code>app/graph/contracts.py</code>：<code>TaskBrief</code>/<code>TaskResult</code>，主子 Agent 仅交换结构体。</div></li>
+          <li><span class="dot">4</span><div><code>app/tools/registry.py</code>：YAML→VTR HTTP，JWT 原样透传。</div></li>
+          <li><span class="dot">5</span><div><code>app/guard/policy.py</code>：R0–R3 风险分级与确认策略（R1/R2 一次，R3 两次 + 输入名称）。</div></li>
+          <li><span class="dot">6</span><div><code>app/memory/store.py</code>：SQLite 只存待确认动作与运行记录，业务数据全在 VTR。</div></li>
+          <li><span class="dot">7</span><div><code>app/routing/router.py</code>：A0 规则路由；<code>evals/golden_intents.yaml</code> 黄金意图集。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">前端</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>AgentView.vue</code>：会话、计划卡、工具卡、确认卡（确认执行/取消）、token 流式、快捷问句。</div></li>
+          <li><span class="dot">2</span><div>路由 <code>/agent</code>、菜单“教学智能体”；<code>vite.config.js</code> 代理 <code>/agent-api</code>→8100（避免与页面路由冲突）。</div></li>
+        </ul>
+        <div class="callout ok" style="margin-top:14px">
+          <span class="tag teal">验收</span>
+          curl 全链路成功——“帮我建一门《数据结构》”→ gather 院系 → plan（R2）→ interrupt 确认卡 → confirm approved → <code>course.create</code> → <code>verified</code> 回读 → 流式回复；DB 出现 <code>id=1 数据结构 计算机学院 created_by=52</code>；未确认前 DB 无任何改动。
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- 11 -->
+  <section id="s11">
+    <div class="sec-head">
+      <div class="sec-num">11</div>
+      <div>
+        <h2>A1 已落地：章节创建、批量确认、跨域多步（2026-11-17）</h2>
+        <p>在 A0 骨架上补齐三个核心能力，全部通过 curl 验证。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">章节创建（Plan→Gather→Act→Verify）</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>路由 <code>extract_chapter()</code>：识别"在《X》课程下加一章：Y"等说法，返回 <code>{courseName, chapterTitle}</code>。</div></li>
+          <li><span class="dot">2</span><div>主图 <code>_resolve_course()</code>：先查 <code>course.list</code> 按课程名解析出 <code>courseId</code>。</div></li>
+          <li><span class="dot">3</span><div>主图 <code>_verify_chapter()</code>：写后回读 <code>chapter.list</code>，确认章节真的在列表里。</div></li>
+          <li><span class="dot">4</span><div>验收：curl 全链路——"在《数据结构》课程下加一章：二叉树" → gather 课程 → plan → 确认卡 → <code>chapter.create</code> → <code>verified</code> → 流式回复。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">批量确认 + 跨域多步</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><b>批量确认</b>：连续 3 次"加一章"各走 gather→plan→confirm→act→verify，DB 出现 3 个章节（sortOrder 1/2/3）。</div></li>
+          <li><span class="dot">2</span><div><b>跨域多步</b>："帮我建一门《X》并加一章：Y" 命中时先走 <code>course.create</code>，把 <code>next_hint</code> 写进 plan 的写操作步骤；<code>_compose_reply</code> 读 <code>plan[*].next_hint</code> 提示下一步。</div></li>
+          <li><span class="dot">3</span><div><b>验收</b>：curl 全链路——"帮我建一门《计算机网络》并加一章：OSI 七层模型" → 建课 → 回复"课程《计算机网络》已创建（ID 6）。下一步：在《计算机网络》课程下加一章：OSI 七层模型。"</div></li>
+        </ul>
+        <div class="callout info" style="margin-top:14px">
+          <span class="tag">A2 待做</span>
+          课件上传（multipart）、真正的批量确认卡、子 Agent 派发框架（<code>sub_agent.py</code> + <code>domains/course.py</code> 子图）、模型路由（接 LLM）。
+        </div>
+      </div>
+    </div>
+  </section>
+  <!-- 12 -->
+  <section id="s12">
+    <div class="sec-head">
+      <div class="sec-num">12</div>
+      <div>
+        <h2>A2 已落地：子 Agent 派发框架（2026-11-17）</h2>
+        <p>补齐 D14"主 Agent 负责制"核心能力：主 Agent 拆解 → 派发子 Agent → 汇总 → 一次回复。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">子 Agent 通用装配器</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>app/graph/sub_agent.py</code>：<code>run_sub_agent(brief, inputs, token, on_event)</code> 执行一个子 Agent 任务，返回结构化 <code>TaskResult</code>。</div></li>
+          <li><span class="dot">2</span><div>写操作（<code>needs_confirmation=True</code>）：返回 <code>status=NEEDS_CONFIRM</code>，把待确认动作塞进 <code>TaskResult.needs_confirmation</code>，等主 Agent 统一确认。</div></li>
+          <li><span class="dot">3</span><div>只读操作：直接执行 <code>call_tool</code>，返回 <code>status=DONE</code> + <code>data</code> + <code>tool_calls</code>。</div></li>
+          <li><span class="dot">4</span><div><code>dispatch(briefs, token, on_event)</code>：主 Agent 派发多个子任务（当前同步顺序执行；接并发后改 ThreadPoolExecutor）。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">主 Agent 拆解派发</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>app/graph/domains/course.py</code>：课程域子图入口，把 brief 交给 <code>run_sub_agent</code>。</div></li>
+          <li><span class="dot">2</span><div><code>main_agent._dispatch_cross_domain(state)</code>：路由里带了 <code>next_hint</code> 时，把"建课 + 加章节"拆成 2 个 <code>TaskBrief</code>，派发给子 Agent。</div></li>
+          <li><span class="dot">3</span><div>新增 SSE 事件 <code>dispatch</code>：主 Agent 拆解时把 briefs 流式输出（<code>task_id / goal / agent</code>）。</div></li>
+          <li><span class="dot">4</span><div><b>验收</b>：curl 全链路——"帮我建一门《计算机网络》并加一章：OSI 七层模型" → <code>dispatch</code>（2 个 brief）→ 确认卡 → <code>course.create</code> → <code>verified</code> → 回复带 next_hint；用户继续说"加一章" → <code>chapter.create</code> → <code>verified</code> → 流式回复。全程只有主 Agent 对用户说话；子 Agent 只回结构化 <code>TaskResult</code>。</div></li>
+        </ul>
+        <div class="callout info" style="margin-top:14px">
+          <span class="tag">待做</span>
+          课件上传（multipart）、真正的批量确认卡、子 Agent 并发执行（ThreadPoolExecutor）、模型路由（接 LLM）。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="s13">
+    <div class="sec-head">
+      <div class="sec-num">13</div>
+      <div>
+        <h2>A3 已落地：课件上传打通 multipart（2026-11-17）</h2>
+        <p>目标不是"造一条课件记录"，而是文件先上传、再建档、再回读；三次真实报错全部修掉。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">三次真实报错 → 三个结论</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>面向对象不能为空</code>：<code>CoursewareCreateDTO.targetAudience</code> 是 <code>@NotBlank</code>，工具 YAML 漏声明。→ 补字段，默认 <code>ALL</code>。</div></li>
+          <li><span class="dot">2</span><div><code>上传文件不存在，请重新上传</code>：用 <code>fileName</code> 拼假 <code>fileUrl</code>。→ 没有真实 fileUrl 就不发起写操作。</div></li>
+          <li><span class="dot">3</span><div><code>文件大小与实际文件不一致</code>：<code>fileSize</code> 写死 1024。→ 必须用真实字节数（前端取 <code>blob.size</code>）。</div></li>
+          <li><span class="dot">4</span><div><b>结论</b>：课件是强校验域，"默认值兜底"在这里有害，宁可前置拒绝并给用户说明。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">工具 / 路由 / 回读</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>ToolSpec.multipart</code>：<code>call_tool</code> 走 <code>files=</code> 表单，支持 <code>courseware.upload</code>（<code>POST /api/upload/courseware</code>）。</div></li>
+          <li><span class="dot">2</span><div><code>router.extract_courseware()</code>：解析宿主课程 + 课件标题 + 文件类型；课件规则必须在"章节"规则<b>之前</b>（"加课件"里含"章"）。</div></li>
+          <li><span class="dot">3</span><div><code>_verify_courseware()</code>：回读 <code>courseware.list</code>；该接口返回 <code>{list:[...]}</code> 而非数组，已兼容 <code>list/records/content/data</code>。</div></li>
+          <li><span class="dot">4</span><div><b>验收</b>：建课 → 加章节 → 真实 PDF 上传（226 B）→ 加课件，三步全部 <code>verified ok=true</code>；无文件时实测不出确认卡，直接给两种给文件路径。</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>演示页 <code>public/agent-demo.html</code>（可交互，不是截图）</h3>
+    <div class="grid g3">
+      <div class="card-mini">
+        <b>两条折线</b>
+        <p>能力域成熟度（A0→A3）+ 本次演示真实调用轨迹（由 <code>agent-stats</code> 行数初始化，写入成功才涨）。</p>
+      </div>
+      <div class="card-mini">
+        <b>一键演示全流程</b>
+        <p>真登录 → 真上传示例 PDF → 真调 SSE → 自动确认 → 事件流逐条打印 <code>route/plan/interrupt/tool_result/verified/done</code>。</p>
+      </div>
+      <div class="card-mini">
+        <b>边界写清楚</b>
+        <p>左"现在可以"、右"现在还不能"（批量确认 / 并发 / 模型路由 / 其它业务域 / 教案审核）。</p>
+      </div>
+    </div>
+
+    <div class="callout info" style="margin-top:16px">
+      <span class="tag">仍未做</span>
+      模型路由（LLM 两段式）· 课件异步 AI 索引（占位 PDF 提取不到文字属正常）　<span style="color:var(--muted)">（批量确认卡与子 Agent 并发已在第 14 节落地）</span>
+    </div>
+  </section>
+
+  <section id="s14">
+    <div class="sec-head">
+      <div class="sec-num">14</div>
+      <div>
+        <h2>A3+ 已落地：一次确认做多步、只读并发、子 Agent 并发（2026-11-17）</h2>
+        <p>把"设计里有、代码里没有"的三件事补齐：批量确认卡、真并发派发、只读聚合。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">一次确认做多步</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>pending_action.actions_json</code>：一张确认卡存整批动作，老库 <code>ALTER TABLE</code> 平滑升级。</div></li>
+          <li><span class="dot">2</span><div><code>plan_node</code> 逐条 <code>_prepare_action()</code>，产出 <code>actions[]</code> + 合并风险；<code>interrupt</code> 事件带 <code>actions[]</code> 与 <code>count</code>。</div></li>
+          <li><span class="dot">3</span><div><b>依赖解析</b>：章节的 <code>courseId</code> 用 <code>_defer_course</code> 延后到执行时再查（<code>use_cache=False</code>），所以"建课 + 加章"能在一张卡里按序完成。</div></li>
+          <li><span class="dot">4</span><div><code>_compose_batch_reply()</code>：逐条回报"第几步做了什么、是否回读命中"，部分失败先说成了什么。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">并发：子 Agent 与只读聚合</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>dispatch()</code> 改 <code>ThreadPoolExecutor</code>（≤4 路），单个子任务异常不拖垮整批，返回顺序与 briefs 一致。</div></li>
+          <li><span class="dot">2</span><div><b>修掉潜伏 bug</b>：<code>run_sub_agent</code> 原来忽略 <code>brief.inputs</code>，<code>dispatch</code> 必然返回"缺少 tool 字段"。</div></li>
+          <li><span class="dot">3</span><div>新意图"看看《X》的章节和课件"→ 两个 R0 动作交给子 Agent 并发，事件顺序实测 <code>tool_start ×2 → tool_result ×2</code>。</div></li>
+          <li><span class="dot">4</span><div>同轮课程解析加缓存（<code>_courses_cache</code>），多个动作查同一门课只打一次 <code>course.list</code>。</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>验收（curl 全链路）</h3>
+    <table style="width:100%;border-collapse:collapse;font-size:13.5px">
+      <tr style="color:var(--muted);text-align:left">
+        <th style="padding:8px 10px;border-bottom:1px solid var(--line)">场景</th>
+        <th style="padding:8px 10px;border-bottom:1px solid var(--line)">结果</th>
+      </tr>
+      <tr><td style="padding:8px 10px;border-bottom:1px solid var(--line)">建《操作系统原理》并加两章</td><td style="padding:8px 10px;border-bottom:1px solid var(--line)"><code>count=3</code> 一次确认 → 建课 + 2 章 → 3×<code>verified ok=true</code></td></tr>
+      <tr><td style="padding:8px 10px;border-bottom:1px solid var(--line)">建《编译原理》并加一章</td><td style="padding:8px 10px;border-bottom:1px solid var(--line)"><code>count=2</code> 一次确认 → 两步都回读命中</td></tr>
+      <tr><td style="padding:8px 10px;border-bottom:1px solid var(--line)">看看《操作系统原理》的章节和课件</td><td style="padding:8px 10px;border-bottom:1px solid var(--line)"><code>dispatch(2)</code> → 并发 → "章节 2 个 / 课件 0 个"</td></tr>
+      <tr><td style="padding:8px 10px">取消 / 重复确认</td><td style="padding:8px 10px">"已取消，没有做任何改动" / "这条确认已经失效了"</td></tr>
+    </table>
+
+    <div class="callout info" style="margin-top:16px">
+      <span class="tag">仍未做</span>
+      模型路由（LLM 两段式）· 失败补偿/回滚（第 2 步失败不回滚第 1 步）· 多轮上下文改写 · 第二个业务域（作业/通知）· 教案生成与审核流
+    </div>
+  </section>
+
+  <section id="s15">
+    <div class="sec-head">
+      <div class="sec-num">15</div>
+      <div>
+        <h2>演示页补两张可视化：单轮生命周期 + 多 Agent 诚实现状（2026-11-17）</h2>
+        <p><code>public/agent-demo.html</code> 末尾新增。原则：能由真实 SSE 事件驱动的就真驱动，不能的就画成"没接通"，不用动画假装能力。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">单轮请求生命周期（7 节点管线）</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>route → gather → plan → confirm → act → verify → respond</code>，节点状态由真实事件改写，不是循环播放。</div></li>
+          <li><span class="dot">2</span><div><code>interrupt</code> 后 <code>done(WAITING_CONFIRM)</code> 不会把 confirm 标成"完成"，而是保持进行中并提示"已挂起，等你点确认"。</div></li>
+          <li><span class="dot">3</span><div><code>tool_start</code> 显示 <code>i/N</code>，<code>verified</code> 决定 act 转绿还是转灰；<code>CANCELLED/FAILED</code> 把 respond 置灰。</div></li>
+          <li><span class="dot">4</span><div>无登录态也能演示：<code>播放写操作示意</code> / <code>播放只读并发布</code>，或 <code>?play=write</code> / <code>?play=read</code>。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">多 Agent：一条真接通、一条只是名字</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><b>写操作 lane</b>：三个顺序方块跟着 <code>tool_start.index</code> 亮灯 —— 写操作确实在主图里按序执行。</div></li>
+          <li><span class="dot">2</span><div><b>只读 lane</b>：两个子 Agent 紫色方块，只在 <code>plan.risk === 'R0'</code> 的 <code>dispatch</code> 时点亮 —— 这是唯一真派发的路径。</div></li>
+          <li><span class="dot">3</span><div><b>刻意的负向设计</b>：写操作批也会发 <code>dispatch</code>（叙事性），此时页面<b>不点亮</b>子 Agent，而是显示"dispatch 只是叙事，真正执行在主图里按序发生"。</div></li>
+          <li><span class="dot">4</span><div><b>虚线区</b>：独立 prompt、工具白名单、自主规划、图状态/记忆、失败补偿/回滚、模型路由 —— 全部标"没接通"。</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout warn" style="margin-top:16px">
+      <span class="tag">如实说明</span>
+      多 Agent 协作机制目前<b>基本没做</b>：只有"一次问两件只读事"这一条路真走子 Agent 并发（<code>TaskBrief → dispatch → TaskResult</code>）；
+      写操作场景的 <code>dispatch</code> 事件是叙事性的，<code>agents/*.yaml</code> 的 prompt / 工具白名单 / 权限没有生效，<code>domains/course.py</code> 是死代码。
+    </div>
+  </section>
+
+  <section id="s16">
+    <div class="sec-head">
+      <div class="sec-num">16</div>
+      <div>
+        <h2>A4 已落地：真任务图（只读 DAG）进产品页（2026-11-17）</h2>
+        <p>不是画图：<code>agent-service/app/graph/dag.py</code> 真按依赖调度，真实对话页 <code>AgentView.vue</code> 真渲染节点状态。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">调度内核（只跑只读图）</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>只发「依赖全部完成」的节点，一批最多 3 个，线程池并发；产物按 node id 注册成 artifact。</div></li>
+          <li><span class="dot">2</span><div>任一节点失败 → 自己 BLOCKED，并<b>递归阻断整棵下游</b>（实测：n1 失败后汇总节点 n3 一次都没发车）。</div></li>
+          <li><span class="dot">3</span><div>写操作（risk ≠ R0）直接拒绝进图：写必须单发 + 用户确认。</div></li>
+          <li><span class="dot">4</span><div>建图时校验缺依赖 / 有环，直接抛错不执行。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">真实页面实测（ego-browser 点出来的）</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>输入「把《操作系统原理》的详情、章节、课件一起看，汇总给我」→ 事件流 <code>dag_start → node_start×3 → node_done×3</code>（按真实完成顺序：n3 16ms → n1 17ms → n2 23ms）<code> → node_start(compose) → dag_done</code>。</div></li>
+          <li><span class="dot">2</span><div>页面出现任务图卡：n1 21ms / n2 25ms / n3 19ms / n4 0ms，四个节点全绿，头部「25 ms · 4 个完成」。</div></li>
+          <li><span class="dot">3</span><div>派发卡显示「按依赖图派发」，compose 节点的 agent 是 <code>main-agent</code>，后面标「（等 n1、n2、n3）」。</div></li>
+          <li><span class="dot">4</span><div>写操作仍走确认：加章 → 确认卡 → 点确认 → 回读校验通过（测试数据已删）。</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:16px">
+      <span class="tag">可回归</span>
+      <code>cd agent-service && .venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v</code> —— 当时 17 个用例全绿（现 26 个，见 17 节）：
+      调度器 5 个（环 / 缺依赖 / 并发汇总 / 失败阻断 / 写节点拒绝），路由 12 个（DAG 编译 / 写操作排除 / 只读批不变 / 口语课程名归一化 / 缺课程名只读反问）。
+    </div>
+
+    <div class="callout warn" style="margin-top:12px">
+      <span class="tag">如实说明</span>
+      阶段一<b>只跑只读图</b>。模型拆图、文件解析节点、写节点编排、重试/超时/取消、子 Agent 独立 prompt 与工具白名单，都<b>还没做</b>。
+      现在能说的准确一句是：一句话要几份只读结果，主 Agent 会编译成任务图并发取回并汇总；写操作仍然单发 + 确认。
+    </div>
+  </section>
+
+  <section id="s17">
+    <div class="sec-head">
+      <div class="sec-num">17</div>
+      <div>
+        <h2>A5 已落地：图能边跑边长大（动态扇出）+ 可重试失败重试一次（2026-11-17）</h2>
+        <p>「每门课都统计一下」——课程有几门事先不知道，所以图不能事先画完。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">机制</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>DagNode.expand</code>：节点完成后用产物生成新节点，校验依赖/环后插入待执行队列，广播 <code>dag_expand</code>。</div></li>
+          <li><span class="dot">2</span><div>新节点同样受"依赖满足才发、并发上限 3、失败阻断下游、写操作不进图"约束。</div></li>
+          <li><span class="dot">3</span><div><code>course.list</code> 先当 seed 单跑；按课程数生成 <code>c{i}p{j}</code>（课程 × 读取），最多 8 门。</div></li>
+          <li><span class="dot">4</span><div>可重试错误（连接失败 / 5xx）自动重试一次，发 <code>node_retry</code>；403/404 不重试。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">真实事件与回复</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>dag_start(['seed']) → node_start seed → node_done → dag_expand(+5) → node_start×3 → … → dag_done(6/6, 63ms)</code>。</div></li>
+          <li><span class="dot">2</span><div>2 门课 × 2 种读取 = 4 个节点 + 1 个汇总；截图里卡片标题从「1 个节点」变成「6 个节点」。</div></li>
+          <li><span class="dot">3</span><div>回复给明细也给合计：操作系统原理 章节 4 / 课件 0；数据结构演示课 章节 1 / 课件 2；合计 5 / 2。</div></li>
+          <li><span class="dot">4</span><div>顺手修掉「《X》的章节都看一下」被回成课程列表、以及单件只读回复成"这一轮处理完了"的两个问题。</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:16px">
+      <span class="tag">可回归</span>
+      单测 26 个全绿（调度 9 / 路由 17）：动态展开、展开失败不拖垮图、可重试重试一次、不可重试不重试、扇出单/双读取、写操作排除、单件只读三例。
+    </div>
+
+    <div class="callout warn" style="margin-top:12px">
+      <span class="tag">如实说明</span>
+      扇出仍是<b>规则命中</b>（"每门课/所有课程"），不是模型自己读需求画图；文件解析节点、写节点编排、超时/取消、子 Agent 独立配置都没做。
+      现在最准确的一句：<b>一句话要"每门课都统计"，主 Agent 会先读列表、按课程数长出节点并发取回，再按课程汇总。</b>
+    </div>
+  </section>
+
+  <section id="s18">
+    <div class="sec-head">
+      <div class="sec-num">18</div>
+      <div>
+        <h2>A6 已落地：多轮接话 + 课程名不必说全（2026-11-17）</h2>
+        <p>真人的下一句是「那课件呢」，第一句也常常是「操作系统的章节」——不带书名号，也不说全名。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">多轮接话（只记最近一门课）</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>SQLite <code>session_context</code> 存 <code>session_id → 最近课程名</code>；成功回复才写入，取消/失败不写。</div></li>
+          <li><span class="dot">2</span><div>只在规则路由给出 help/clarify 时接话：长度 ≤ 24 字、含「那/呢/还有/它/刚才…」、<b>不含写动词</b>。</div></li>
+          <li><span class="dot">3</span><div>按关键词选只读工具：课件 → <code>courseware.list</code>，章节/章 → <code>chapter.list</code>，详情/信息 → <code>course.detail</code>。</div></li>
+          <li><span class="dot">4</span><div>新会话说「那课件呢」不串课，回到帮助文案——没有上下文就不猜。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">模糊课程名（唯一相近才采用）</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>_resolve_course()</code> 两级匹配：全名 → 子串相近（双向包含）。</div></li>
+          <li><span class="dot">2</span><div>唯一相近：采用并把 <code>courseName</code> 改写为真实全名；多个相近：列候选让用户说全名；0 个：明确说找不到。</div></li>
+          <li><span class="dot">3</span><div>写路径共用同一函数：「在操作系统这门课下加一章」→ 确认卡里 <code>courseId=11</code>，课程名改写为《操作系统原理》。</div></li>
+          <li><span class="dot">4</span><div>路由补「无书名号、无动词」模式；指示词（那/这/所有/每门）不再被当成课程名。</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:16px">
+      <span class="tag">实测</span>
+      同一会话：<code>把操作系统的章节都看一下</code> → 4 个章节；<code>那门课的课件</code> → 课件 0；<code>详情呢</code> → 2026-2027-1 · 专业课 · 计算机学院。
+      新会话 <code>那课件呢</code> → 帮助文案。模糊写路径只验到确认卡，随后取消，库仍是 <code>course=2 / chapter=5 / courseware=2</code>。
+    </div>
+
+    <div class="callout" style="margin-top:12px">
+      <span class="tag">可回归</span>
+      单测 <b>42 个全绿</b>（调度 9 / 路由 20 / 接话 7 / 课程解析 6）。新增：唯一相近改写名字、多个相近列候选、找不到、gather 只发一条且带 matched、缓存命中不重查不发事件。
+    </div>
+
+    <div class="callout warn" style="margin-top:12px">
+      <span class="tag">如实说明</span>
+      这不是完整对话记忆：只记最近一门课，不记更早的课；代词只靠提示词 + 最近课程；没有同音/错字纠正，也没有模型判断课程名。
+      <b>接话只覆盖只读，带写动词一律重新走完整路由与确认。</b>
+    </div>
+  </section>
+
+  <section id="s19">
+    <div class="sec-head">
+      <div class="sec-num">19</div>
+      <div>
+        <h2>A7 已落地：agents/*.yaml 不再是摆设（白名单 / 角色 / 预算 / 自检）（2026-11-17）</h2>
+        <p>配置写了不生效，比没写更危险——因为你以为它拦住了。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">三道闸门</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><b>位置</b>：统一放在 <code>call_tool()</code> 第一行；主图、只读批、任务图三条路径都绕不过。写操作在 <code>run_sub_agent()</code> 弹确认卡之前再预检一次。</div></li>
+          <li><span class="dot">2</span><div><b>白名单</b>：<code>tools.allow</code> / <code>deny</code> 用通配符匹配，deny 优先。接上后立刻发现 <code>courseware.*</code>、<code>school.*</code> 原来漏配——白名单会真的把功能拦掉。</div></li>
+          <li><span class="dot">3</span><div><b>角色</b>：只 base64 解码 JWT payload 的 <code>roles</code>，不验签；拿不到就放行，最终权限仍由 VTR 裁决。</div></li>
+          <li><span class="dot">4</span><div><b>预算</b>：<code>policy.max_tool_calls</code> 在 <code>dispatch()</code> 按子 Agent 扣减；超出返回 FAILED / 429，其余任务照常跑，顺序不变。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">实测与自检</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>同一个 token 把 payload 改成 <code>roles: ["STUDENT"]</code> → 第一条工具调用就被拒：「子 Agent course-builder 不允许角色 STUDENT 调用。数据没有被改动。」请求没有打到 VTR。</div></li>
+          <li><span class="dot">2</span><div>403 文案单独修正：不再建议「先建一门课」，而是「这不是数据问题，换个有权限的账号再试」。</div></li>
+          <li><span class="dot">3</span><div>建课确认卡仍正常：<code>school.structure</code> 被放行，院系自动填「计算机学院」，取消后库计数未变。</div></li>
+          <li><span class="dot">4</span><div>新增 <code>GET /api/agent/agents</code>：返回每份配置实际生效的 allow/deny/roles/预算，以及 <code>validate_configs()</code> 的漂移检查，当前 <code>ok: true</code>。</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:16px">
+      <span class="tag">可回归</span>
+      单测 <b>58 个全绿</b>（新增 <code>test_agent_config.py</code> 15 个 + 权限文案 1 个）：白名单放行/拒绝、未知子 Agent 失败关闭、403 不可重试、角色放行/拒绝/读不到时放行、预算截断、结果顺序、被拒工具不产生确认卡、配置自检。
+    </div>
+
+    <div class="callout warn" style="margin-top:12px">
+      <span class="tag">如实说明</span>
+      <code>permissions.scopes</code>、<code>graph.max_iterations</code>、<code>output.artifacts</code>、<code>prompt.system</code> 仍是配置里的字，代码没读；
+      <code>data: own_or_managed_courses</code> 的数据范围控制没实现；角色只做粗粒度白名单。这里做的是<b>早失败</b>，不是替代 VTR 鉴权。
+    </div>
+  </section>
+
+  <section id="s20">
+    <div class="sec-head">
+      <div class="sec-num">20</div>
+      <div>
+        <h2>A8 已落地：把文件拖进对话框，一句话完成「上传 + 建档」（2026-11-18）</h2>
+        <p>智能体能建课件，但文件一直在它手里之外——这一节把最后一段补上。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">一句话如何变成两步</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><b>落盘</b>：附件 base64 解码后写 <code>DATA_DIR/attachments/&lt;uuid&gt;.&lt;ext&gt;</code>；≤10MB、最多 3 个，扩展名与 VTR 上传白名单一致，不合规直接 4xx，不进图。</div></li>
+          <li><span class="dot">2</span><div><b>真大小</b>：<code>fileSize</code> 用解码后的真实字节数。VTR 会拿它和磁盘文件比对，写死 1024 会得到「文件大小与实际文件不一致」。</div></li>
+          <li><span class="dot">3</span><div><b>拆两步</b>：<code>courseware.upload</code>（registry 读 filePath 发 multipart）→ <code>courseware.create</code>（<code>_defer_file</code>，执行时填上一步的 fileUrl）。两个 R2 合成<b>一张确认卡</b>。</div></li>
+          <li><span class="dot">4</span><div><b>失败不建脏数据</b>：上传没拿到 fileUrl，第二步直接 FAILED，不会留下「有记录没文件」。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">踩到的两个坑</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>normalize_args()</code> 按接口字段白名单过滤，把 <code>_defer_file</code> 这类执行期标记静默删掉了，于是走了「没有真实文件」的拒绝分支。<code>_defer_course</code> 没暴露，只是因为它是在 normalize 之后才赋值。</div></li>
+          <li><span class="dot">2</span><div><code>courseware.upload</code> 的必填字段是 <code>file</code>，实际由 <code>filePath</code> 提供，<code>missing_required()</code> 会误报缺参；计划阶段对 upload 跳过必填校验，交给 registry 兜底。</div></li>
+          <li><span class="dot">3</span><div><b>脱敏</b>：<code>_public_args()</code> 过滤下划线键与 <code>filePath/fileContent</code>，用于 plan / interrupt / tool_start。真机检查 SSE 全文没有本地路径，也没有 base64。</div></li>
+          <li><span class="dot">4</span><div><b>反问回填</b>：只说「上传课件」时后端 clarify；前端把已选文件自动放回输入框，用户补一句课程名即可，不用重选。</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:16px">
+      <span class="tag">真机实测</span>
+      浏览器点 📎 选 PDF、输入「上传到《操作系统原理》」→ 计划 4 步 / 派发卡「拆成 2 个子任务 · 合并为一次确认」→ 确认后 SSE：
+      <code>tool_start(upload) → tool_result → tool_start(create) → tool_result → verified</code>；回复「上传文件《ui-attach.pdf》→ /uploads/courseware/…pdf；在《操作系统原理》下加课件（ID 9）已回读确认」。
+      测完软删 + mysql 硬删 + 删磁盘文件，<code>/api/public/agent-stats</code> 回到 <code>course=2 / chapter=5 / courseware=2</code>。
+    </div>
+
+    <div class="callout" style="margin-top:12px">
+      <span class="tag">可回归</span>
+      单测当时 <b>71 个全绿</b>（现在 86 个）：新增 <code>test_attachments.py</code> 8 个（展开顺序、脱敏、两步执行、上传失败不建档、<code>_defer_file</code> 穿过 normalize）+ 路由 5 个（书名号 / 传到X / 缺课程名反问 / 只读不被抢）。
+      演示页 <code>agent-flow.html</code> 也加了第六个 Tab「附件：拖个 PDF，一句话上传 + 建档」，10 个镜头、24 秒，可在确认卡那一帧暂停。
+    </div>
+
+    <div class="callout warn" style="margin-top:12px">
+      <span class="tag">如实说明</span>
+      附件只在当前轮有效，没有跨轮持久化；只接课件域（附件 + 加章节 / 试卷解析还没路由）；
+      <b>没有文件内容解析</b>，上传只是搬运；<code>data/attachments</code> 还没有定时清理。
+    </div>
+  </section>
+
+  <section id="s21">
+    <div class="sec-head">
+      <div class="sec-num">21</div>
+      <div>
+        <h2>任务图总预算：不会无限期挡住 SSE（2026-11-18）</h2>
+        <p>慢不是问题，慢得没有解释才是问题。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">为什么不设单节点超时</h3>
+        <p>节点跑在线程池里，里面是 <code>httpx</code> 同步调用。Python 没有安全掐断线程的手段：
+        <code>future.result(timeout=…)</code> 只是让<b>调度器</b>不再等，线程还在跑、连接还在占、后面还可能写数据。
+        那种「超时」是假的。</p>
+        <ul class="checklist">
+          <li><span class="dot">·</span><div>只做<b>整张图的总预算</b>，默认 60s，<code>budget_ms=None</code> 可关。</div></li>
+          <li><span class="dot">·</span><div>已经在跑的一批照常收尾，产物不丢；还没发车的节点逐个 <code>node_blocked</code>，原因写「超出总预算」。</div></li>
+          <li><span class="dot">·</span><div><code>dag_start</code> / <code>dag_done</code> 都带 <code>budgetMs</code>，前后能对账。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">能看见的结果</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>不再出现「一直转圈但没人解释」：超预算时 <code>dag_done.ok=false</code>，前端任务图把剩余节点标灰并显示原因。</div></li>
+          <li><span class="dot">2</span><div>测试：第一个节点睡 150ms、预算 100ms → n1 产物保留、n2 未发车、<code>blocked["n2"]</code> 含「预算」。</div></li>
+          <li><span class="dot">3</span><div>回归：真实「所有课程的章节」仍 2 门课 → 4 节点、87ms，只多了 <code>budgetMs: 60000</code>。</div></li>
+        </ul>
+        <div class="callout warn" style="margin-top:12px">
+          <span class="tag">如实说明</span>
+          这不是取消：用户断开 SSE 后服务端线程不会被回收；预算也不是按节点均摊，慢在第一个节点上时后面的节点会被一起挡——
+          刻意的取舍，宁可整体失败并说明，也不要一张图跑十分钟。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="s22">
+    <div class="sec-head">
+      <div class="sec-num">22</div>
+      <div>
+        <h2>P0 已落地：班级 / 学生只读域（2026-11-18）</h2>
+        <p>第二个业务域，也是后面作业、通知、成绩都要用到的上下文层。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">为什么先做只读</h3>
+        <p>VTR 里班级有两套：教师可建的 <code>classroom</code>（教学班）和只有管理员能建的
+        <code>academic_class</code>（行政班）。教师日常问的是「我带的班」「多少人」「名单发我」，全是读。</p>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><b>新增工具</b>：<code>class.list</code> / <code>class.detail</code> / <code>class.students</code> / <code>student.list</code>，全部 R0，直连 <code>/api/classrooms/*</code> 与 <code>/api/students/my-students</code>。</div></li>
+          <li><span class="dot">2</span><div><b>第二个子 Agent</b>：<code>agents/class-builder.yaml</code>，只允许 <code>class.*</code> / <code>student.*</code> + 课程只读，角色限 TEACHER / ADMIN / SUPER_ADMIN，<code>max_tool_calls=20</code>。</div></li>
+          <li><span class="dot">3</span><div><b>路由先于课程</b>：<code>extract_class_request()</code> 插在课程规则之前，避免「班的课程 / 班的学生」被课程名解析抢走；带写动词（加/建/删/导入）和跨域词（作业/通知/成绩/课件…）一律不接。</div></li>
+          <li><span class="dot">4</span><div><b>班级名 → classId</b>：<code>_resolve_class()</code> 先子串匹配，再做「一班 → 1 班」中文数字映射；对不上时允许用课程名找班；多个候选列名单，让用户说全。<b>刻意不做编辑距离</b>，1 班 / 2 班不能猜。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">三个真机问题</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>className</code> 在 <code>normalize_args()</code> 被静默过滤，<code>_resolve_class</code> 永远说「要查哪个班」。允许键补上 <code>className</code>。</div></li>
+          <li><span class="dot">2</span><div>「一班的学生」抛 <code>name 're' is not defined</code>：中文数字映射用了 <code>re</code>，<code>main_agent.py</code> 没 import。补 <code>import re</code>。</div></li>
+          <li><span class="dot">3</span><div>前端 gather 提示写死「课程名按相近匹配」。后端补 <code>requested</code>，前端按 <code>tool === 'class.list'</code> 切成「班级名按相近匹配」。</div></li>
+        </ul>
+        <div class="callout" style="margin-top:12px">
+          <span class="tag">真机实测</span>
+          「我有哪些教学班」→ 1 个班 4 人；「数据结构演示课那个班的学生名单」→
+          <code>gather(class.list) → class.students(classId=1)</code> → 林一、周一鸣、陈可、唐小满；
+          「一班的学生」走中文数字映射；「不存在班的学生」列出名下所有班；「这个班的学生名单」反问。
+          演示数据：4 名学生 + 教学班 id=1（课程 10，邀请码 DS26A1）。
+        </div>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:16px">
+      <span class="tag">可回归</span>
+      单测 <b>86 个全绿</b>：新增 <code>test_class_resolve.py</code> 7 个 + 路由 <code>ClassIntentTest</code> 7 个；
+      <code>GET /api/agent/agents</code> 返回 2 个 Agent、<code>validation.ok=true</code>；
+      <code>agent-flow.html</code> 加第 7 个场景「班级/学生：第二个只读域」，11 个镜头、24.9 秒。
+    </div>
+
+    <div class="callout warn" style="margin-top:12px">
+      <span class="tag">如实说明</span>
+      只读：建班 / 改班 / 归档、加学生 / 移除学生 / 导入名单都没接；行政班（<code>academic_class</code>）也没接；
+      「这个班的作业 / 通知 / 成绩」这类跨域一律不接，等 P1 作业域落地；学生名单没有在智能体侧再做字段裁剪。
+    </div>
+  </section>
+
+  <section id="s23">
+    <div class="sec-head">
+      <div class="sec-num">23</div>
+      <div>
+        <h2>P1 已落地：作业域（第二个写域 + 跨域一句话）（2026-11-18）</h2>
+        <p>课程、班级、作业三个域在同一句里协同，写操作 R2 一次确认 + 写后回读。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">接了什么</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><b>工具</b>：<code>assignment.list</code>（R0，<code>/teacher/manage</code>，可按课程过滤）+ <code>assignment.detail</code>（R0，写后回读）+ <code>assignment.create</code>（R2，默认 <code>assignmentType=TEXT</code>）。</div></li>
+          <li><span class="dot">2</span><div><b>第三个子 Agent</b>：<code>agents/assignment-builder.yaml</code>，允许 <code>assignment.*</code> / <code>class.*</code> / <code>student.*</code> + 课程只读；<code>GET /api/agent/agents</code> 现在 3 个 Agent、<code>validation.ok=true</code>。</div></li>
+          <li><span class="dot">3</span><div><b>为什么默认 TEXT</b>：编程作业必须带 <code>TestCaseDTO</code>，智能体不生成测试用例；只接“写答案”类作业，边界写进 help 文案。</div></li>
+          <li><span class="dot">4</span><div><b>路由</b>：<code>extract_assignment_request()</code> 插在课程/班级规则之前；“提交/批改/成绩/催交”一律不接；缺课程名/标题/截止时间就 clarify，不猜。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">发布时间 + 发布范围</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>parse_deadline()</code>：显式日期时间 / <code>12月1日</code>（当年已过滚明年）/ <code>今天/明天/后天</code> / <code>下周五</code> / <code>本周五</code>。算不出来 → None → 反问，<b>不默认“七天后”</b>。</div></li>
+          <li><span class="dot">2</span><div>点名班级 → 解析 <code>classroomId</code> + 查一次 <code>class.students</code> 拿 ID 列表 → <code>SELECTED</code> + <code>targetStudentIds</code>；只点名课程 → <code>ALL</code> + <code>courseId</code>。</div></li>
+          <li><span class="dot">3</span><div><b>回读</b>：<code>GET /api/assignments/{id}</code>，比对 ID + 标题；<code>verified</code> 事件带 <code>assignmentId / deadline / publishType / studentCount</code>。</div></li>
+        </ul>
+        <div class="callout" style="margin-top:12px">
+          <span class="tag">真机实测</span>
+          「在《数据结构演示课》的 1 班布置作业《实验一》，下周五截止」→
+          确认卡 <code>targetStudentIds=[53,54,55,56] · publishType=SELECTED</code> → 确认后
+          「已在《数据结构演示课》的《1 班》布置作业《实验一》，截止 2026-11-27 23:59，发布给教学班《1 班》的 4 名学生。已回读确认。」
+          「我布置了哪些作业」从空到 1 份。测完 assignment + 4 条 visibility + 8 条通知全部 mysql 硬删，agent-stats 不变。
+        </div>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:16px">
+      <span class="tag">可回归</span>
+      单测 <b>100 个全绿</b>：新增 <code>test_assignment.py</code> 14 个（路由 7 + 截止时间 7）；
+      前端快捷指令加两条作业域示例；<code>vite build</code> 通过。
+    </div>
+
+    <div class="callout warn" style="margin-top:12px">
+      <span class="tag">如实说明</span>
+      编程作业不接（需要测试用例）；提交 / 批改 / 评分 / 成绩 / 催交一个没接；
+      改 / 删作业没接（删是 R3 候选，留到 P2）；「11月1日」在 11 月会滚到明年，是已知规则；
+      按班级过滤作业列表是客户端行为，不是接口参数。
+    </div>
+  </section>
+
+  <section id="s24">
+    <div class="sec-head">
+      <div class="sec-num">24</div>
+      <div>
+        <h2>P2 已落地：审计 + dry-run + 第一个 R3（2026-11-19）</h2>
+        <p>把“可确认、可回滚、可审计”三条原则里的前两条真正落到代码里。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">工具调用级审计</h3>
+        <p>新增 <code>tool_call</code> 表：runId / session / user / tool / 参数 / 结果 / 谁确认 / 时间。
+        <code>_record_audit()</code> 在每个动作开始前与结束后各记一行；R3 的两次确认各记一行。</p>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>GET /api/agent/audit/{runId}</code> 只返回自己会话的记录，不跨会话。</div></li>
+          <li><span class="dot">2</span><div>审计写失败不阻塞主流程（<code>audit_warn</code> 事件）。</div></li>
+          <li><span class="dot">3</span><div>没有 CSV / 报表，只有 API。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">R3 两次确认 + 输入名称</h3>
+        <p><code>pending_action.confirm_stage</code> 推进 <code>FIRST → SECOND</code>。第一次不出手，
+        第二次必须带 <code>confirmName</code> 且与目标名匹配才真正调接口。</p>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>第一个 R3 工具：<code>courseware.delete</code>（删课件）。</div></li>
+          <li><span class="dot">2</span><div><code>_public_name_for_pending()</code> 取“要输入的名称”（课件标题 / 课程名 / 作业标题）。</div></li>
+          <li><span class="dot">3</span><div>输入名不匹配 → 直接取消，不执行。</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="grid g2" style="margin-top:14px">
+      <div>
+        <h3 style="margin-top:0">影响面预览（dry-run）</h3>
+        <p><code>GET /api/agent/dry-run/{confirmId}</code> 只读 <code>pending_action</code>，不发请求，
+        按参数算出会动到谁：<code>targetStudentIds</code> 数量、课件标题、课程 ID。</p>
+        <ul class="checklist">
+          <li><span class="dot">·</span><div><code>assignment.create</code> → 标题 / 截止时间 / 发布范围（ALL / SELECTED + 学生数 + ID 列表）</div></li>
+          <li><span class="dot">·</span><div><code>courseware.delete</code> → 课件标题 / ID / 课程 ID</div></li>
+          <li><span class="dot">·</span><div>前端确认卡还没调用；用户点“确认”前看不到影响面。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">真机实测</h3>
+        <div class="callout" style="margin-top:8px">
+          <span class="tag">R3 闭环</span>
+          「删掉《数据结构演示课》里的《第1章讲义.pdf》」→ 第一次 R3 卡 → 输入「第1章讲义.pdf」→
+          执行 + 回读「已删除。该课件不再出现在课程里。」；输入「第2章讲义.pdf」→ 直接取消，数据没动。
+          审计表里能看到两次确认的 <code>confirmed_by=user</code> 与输入名匹配结果。
+        </div>
+        <div class="callout" style="margin-top:10px">
+          <span class="tag">可回归</span>
+          单测 <b>106 个全绿</b>：新增 <code>test_r3_audit.py</code> 6 个（R3 路由 3 + 两次确认 2 + 审计 1）；
+          测完 <code>courseware.id=3</code> / <code>id=5</code> 软删改回 ACTIVE，agent-stats 不变。
+        </div>
+      </div>
+    </div>
+
+    <div class="callout warn" style="margin-top:14px">
+      <span class="tag">如实说明</span>
+      可回滚没做（删了课件不会自动恢复）；第二个 R3（删作业）没接；dry-run 端点有了但前端没调；
+      审计没有 CSV / 报表；跨域写仍然是串行。
+    </div>
+  </section>
+
+  <section id="s25">
+    <div class="sec-head">
+      <div class="sec-num">25</div>
+      <div>
+        <h2>P3 已落地：工作台 6 高频模板 + 产物卡（2026-11-19）</h2>
+        <p>工作台从“被并入”推到“被智能体驱动”：对话说一句“帮我写《X》的教案”就能跑。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">接了什么</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><b>6 模板工具</b>：<code>workbench.lesson_plan</code> / <code>workbench.ppt_outline</code> / <code>workbench.homework</code> / <code>workbench.reflection</code> / <code>workbench.summary</code>（R1）+ <code>workbench.comments</code>（R2），对应 TPLS 前 6 项。</div></li>
+          <li><span class="dot">2</span><div><b>读 / 写产物</b>：<code>ai.list</code>（R0，查某课程的 AI 产物）+ <code>ai.review</code>（R1，通过 / 打回 / 使用）。</div></li>
+          <li><span class="dot">3</span><div><b>第 4 个子 Agent</b>：<code>agents/workbench-builder.yaml</code>；<code>GET /api/agent/agents</code> 现在 4 个 Agent、<code>validation.ok=true</code>。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">路由 + 诚实边界</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>“分层作业”优先于“作业”（避免落到 <code>assignment.list</code>）；写动词 + 作业走 <code>assignment.create</code>。</div></li>
+          <li><span class="dot">2</span><div>Kimi 未配置时 503，智能体如实说“没生成成教案”，不假装生成；给用户两条路：配 <code>KIMI_API_KEY</code> 或复制 prompt 到工作台 AI 助理。</div></li>
+          <li><span class="dot">3</span><div>产物卡数据（<code>AiAgentArtifactVO</code>：id / title / content / status / sources / hasEvidence）在回复里原样透出；前端产物卡 UI 留到 P4。</div></li>
+        </ul>
+        <div class="callout" style="margin-top:12px">
+          <span class="tag">真机实测</span>
+          「帮我写《数据结构演示课》的教案」→ R1 确认卡 → 执行 503 → 「没生成成教案：Kimi 没配置或请求失败，数据没有被改动。」
+          「《数据结构演示课》下有哪些 AI 产物」→ R0 直接执行 → 「课程《数据结构演示课》下还没有 AI 产物。」
+        </div>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:16px">
+      <span class="tag">可回归</span>
+      单测 <b>117 个全绿</b>：新增 <code>test_workbench.py</code> 11 个（6 模板 + 缺课程名反问 + 不被作业抢 + 18 个未接模板不命中 + <code>ai.list</code>）；
+      前端快捷指令加 2 条，徽章改“课程 · 班级 · 作业 · 工作台”；<code>agent-flow.html</code> 加 2 个场景（R3 + 工作台），共 9 个可回放场景；
+      <code>vite build</code> 通过。
+    </div>
+
+    <div class="callout warn" style="margin-top:12px">
+      <span class="tag">如实说明</span>
+      其余 18 个 TPLS（调座位 / 值日 / 考勤 / 试卷分析 / 讲评课 / 临界生辅导 / 家长沟通 / 学科通知 / 进步表扬 / 学情分析…）没接；
+      <code>ai.retrieve</code> / RAG 没接（P4）；产物卡 UI 没做（P4）；Kimi 没配自动提示按钮；工作台内嵌对话还没走 agent-service。
+    </div>
+  </section>
+
+  <section id="s26">
+    <div class="sec-head">
+      <div class="sec-num">26</div>
+      <div>
+        <h2>P4 已落地：知识检索 + 产物 / 来源卡（2026-11-19）</h2>
+        <p>把"检索"和"产物卡"这两块从 P3 遗留里补上。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">ai.retrieve（RAG）</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>新增 <code>ai.retrieve</code> 工具（R0）：<code>GET /api/ai/retrieve?courseId=&amp;query=&amp;chapter=</code>，返回片段 + 来源（<code>AiSourceVO</code>）。</div></li>
+          <li><span class="dot">2</span><div>路由：「检索《X》里关于 Y 的讲解」「查教材」「找依据」；缺课程名 / 查询词 → clarify。</div></li>
+          <li><span class="dot">3</span><div>VTR 侧加了 <code>AiAssistantController.retrieve()</code>，调 <code>AiDocumentService.retrieveForCourse()</code>；已在 §27 用 JDK 17 重建后真正生效。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">产物 / 来源卡</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>AgentView.vue</code> 在 <code>tool_result</code> 里识别 <code>workbench.*</code> / <code>ai.retrieve</code> 的结果，渲染两类卡片：</div></li>
+          <li><span class="dot">·</span><div><b>产物卡</b>（<code>type="artifact"</code>）：标题 / 状态（待审核 / 已通过 / 已使用 / 已打回）/ 内容预览（200 字）/ 检索依据有无 / 来源列表。</div></li>
+          <li><span class="dot">·</span><div><b>检索卡</b>（<code>type="retrieve"</code>）：片段数 / 检索模式 / 内容预览 / 来源列表。</div></li>
+          <li><span class="dot">2</span><div>Kimi 配上 <code>KIMI_API_KEY</code> 后，<code>workbench.*</code> 会真正生成产物，卡片才会出现；当前 503，回复如实说"没生成成"。</div></li>
+        </ul>
+        <div class="callout" style="margin-top:12px">
+          <span class="tag">可回归</span>
+          单测 <b>119 个全绿</b>（新增 2 个 <code>ai.retrieve</code> 路由）；
+          <code>vite build</code> 通过；产物卡 / 来源卡样式（浅蓝底 + 边框 + 来源 <code>&lt;ul&gt;</code>）。
+        </div>
+      </div>
+    </div>
+
+    <div class="callout warn" style="margin-top:14px">
+      <span class="tag">如实说明</span>
+      VTR 端 <code>/api/ai/retrieve</code> 当时还没加载（jdk 27 下 Lombok 不生效，已在本页 §27 修复）；Kimi 未配置；
+      其余 18 个 TPLS 没接；产物卡"一键复制 prompt"按钮没做。
+    </div>
+  </section>
+
+  <section id="s27">
+    <div class="sec-head">
+      <div class="sec-num">27</div>
+      <div>
+        <h2>P5 已落地：跨会话记忆 + 路由评测 + 运行统计（2026-11-19）</h2>
+        <p>先把 P4 的尾巴收掉（后端重建 + RAG 真通），再补记忆 / 评测 / 成本面板。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">RAG 真的通了</h3>
+        <p>编译错误不是业务问题：<b>JDK 27 下 Lombok 不生成 getter</b>。换 JDK 17 编译，补一个 <code>GetMapping</code> import，
+        重启 VTR 后 <code>/api/ai/retrieve</code> 返回 200。</p>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>通过 VTR 接口上传《数据结构讲义.txt》→ 审核 → <code>READY</code>，产生 1 个 chunk。</div></li>
+          <li><span class="dot">2</span><div>检索「二叉树」→ <code>HYBRID_KEYWORD_TFIDF</code>，来源带文档名 / 章节 / 小节 / 片段号。</div></li>
+          <li><span class="dot">3</span><div>查询词清洗：「检索《X》里关于 Y 的讲解」→ <code>query=Y</code>。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">记忆 / 评测 / 统计</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><b>跨会话记忆</b>：<code>user_memory.last_course</code>；会话 B 说「那产物呢」仍指向会话 A 的课程。</div></li>
+          <li><span class="dot">2</span><div><b>路由评测</b>：<code>evals/router_cases.json</code> 28 条；<code>python -m app.eval.runner</code> 与 <code>GET /api/agent/eval</code> 都是 28/28。</div></li>
+          <li><span class="dot">3</span><div><b>运行统计</b>：<code>GET /api/agent/stats</code>；前端「运行统计」弹窗（运行数 / 写操作开始 / 成功 / 失败 / 风险分布 / 每工具）。</div></li>
+          <li><span class="dot">4</span><div><b>测试隔离</b>：<code>tests/__init__.py</code> 把 SQLite 指到临时目录，跑测试不再污染演示库。</div></li>
+        </ul>
+        <div class="callout" style="margin-top:12px">
+          <span class="tag">可回归</span>
+          单测 <b>130 个全绿</b>（新增 <code>test_eval_stats.py</code> 5 个、<code>test_memory.py</code> 5 个）；评测语料 28/28；
+          VTR 后端用 JDK 17 重建通过；前端 <code>vite build</code> 通过。
+        </div>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:14px">
+      <span class="tag">真机</span>
+      「检索《数据结构演示课》里关于二叉树的讲解」→ 1 个片段 + 来源卡；
+      会话 A 记住课程、会话 B 说「那产物呢」→ 接上；「运行统计」→ 27 run / 55 次写操作 / 21 失败 / 一键评测 28/28。
+    </div>
+
+    <div class="callout warn" style="margin-top:12px">
+      <span class="tag">如实说明</span>
+      教师画像 / 定时报告没做；没有 token 级成本（统计的是调用次数）；Kimi 仍未配置；
+      记忆只记一门课、没有偏好与清理 UI；检索语料只有 1 个 chunk；其余 18 个模板与跨域写编排仍未做。
+    </div>
+  </section>
+
+  <section id="s28">
+    <div class="sec-head">
+      <div class="sec-num">28</div>
+      <div>
+        <h2>模板草稿兜底：模型没配时也能产出可审核草稿（2026-11-19）</h2>
+        <p>诚实不等于什么都不给：503 时存一份「骨架 + 提示词」草稿，明确标注未调用模型。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">链路</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>VTR 新增 <code>POST /api/ai/teaching-agent/drafts</code>：<code>source_module=WORKBENCH</code>、<code>status=PENDING_REVIEW</code>、<code>review_remark=模板草稿：未调用模型</code>。</div></li>
+          <li><span class="dot">2</span><div>智能体 <code>workbench.*</code> 遇 503（消息含 Kimi / 模型）→ 自动转 <code>workbench.draft</code>；其它错误照常失败。</div></li>
+          <li><span class="dot">3</span><div>草稿内容是模板骨架 + 提示词 + 说明，逐条「（待补充）」，不冒充 AI 生成。</div></li>
+          <li><span class="dot">4</span><div>先给原工具发失败 <code>tool_result</code>，避免前端留一个永远转圈的卡。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">结果</h3>
+        <div class="callout">
+          <span class="tag">真机</span>
+          「帮我写《数据结构演示课》的教案」→ 确认 → <code>workbench.lesson_plan</code> 503 →
+          存「教案草稿 · 数据结构演示课」（ID 4，PENDING_REVIEW）→ 产物卡显示骨架；
+          回复：「当前环境没配置模型，所以没有生成真正的 AI 内容……」。
+        </div>
+        <div class="callout" style="margin-top:10px">
+          <span class="tag">可回归</span>
+          单测 <b>137 个全绿</b>（新增 <code>test_draft_fallback.py</code> 7 个）；
+          VTR 用 JDK 17 编译通过，<code>/drafts</code> 真机 200；<code>agent-flow.html</code> 的 work 场景已改成「503 → 草稿 → 产物卡」。
+        </div>
+      </div>
+    </div>
+
+    <div class="callout warn" style="margin-top:14px">
+      <span class="tag">如实说明</span>
+      草稿没有前端编辑器、不能直接改；骨架硬编码 6 套；没有真正的模型生成（配 <code>KIMI_API_KEY</code> 才走原分支）；
+      其余 18 个模板、教师画像、定时报告仍未做。
+    </div>
+  </section>
+
+  <!-- 29 -->
+  <section id="s29">
+    <div class="sec-head">
+      <div class="sec-num">29</div>
+      <div>
+        <h2>P6 已落地：24 模板、跨域写编排、失败回滚、断点恢复（2026-11-19）</h2>
+        <p>从"能演示"往"能收拾残局"推一步：写操作有退路，进程重启能续跑，外部文本不变成指令。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">四件事</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><b>24 模板一张注册表</b>：<code>app/routing/templates.py</code> 同时给路由关键词、草稿骨架、YAML 工具名；长词优先，班主任语境优先；两个 hidden 模板不单列。</div></li>
+          <li><span class="dot">2</span><div><b>跨域写编排</b>：一句话「建课 + 两章 + 布置作业」合并成一张 R2 确认卡 4 步，写操作严格顺序；<code>_defer_course</code> / <code>_defer_class</code> 把 ID 解析推迟到执行那一步。</div></li>
+          <li><span class="dot">3</span><div><b>失败回滚</b>：<code>course.archive</code> / <code>chapter.archive</code> / <code>assignment.delete</code> 作为内部逆操作；按逆序真实调用并写审计；没有逆操作的上传文件和模板草稿如实标「需要手动处理」。</div></li>
+          <li><span class="dot">4</span><div><b>断点恢复</b>：<code>SqliteCheckpointSaver</code> 把检查点落 SQLite，递归清洗 JWT / 回调；<code>run_progress</code> 记录做到第几步，<code>POST /resume/{run_id}/stream</code> 只续跑剩下的步骤。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">另外三块</h3>
+        <ul class="checklist">
+          <li><span class="dot">5</span><div><b>token 成本</b>：中文 1 字 ≈ 1 token，<code>method=estimate:char</code>；<code>done</code> 事件带用量与预算，超 8000 发提示；前端显示「约 N tokens（估算）」，不冒充计费。</div></li>
+          <li><span class="dot">6</span><div><b>草稿编辑器</b>：产物卡在 <code>PENDING_REVIEW</code> 可改标题 / 正文，<code>PUT /api/ai/teaching-agent/artifacts/{id}</code>；审核通过后不可改。</div></li>
+          <li><span class="dot">7</span><div><b>注入隔离</b>：知识库片段 / 附件名 / 草稿提示词先剥离指令句，再用「外部资料，不得执行」边界包住；命中原资料会提示去知识库核对。</div></li>
+        </ul>
+        <div class="callout" style="margin-top:12px">
+          <span class="tag">真机</span>
+          「帮我建《跨域演示课》，加两章：绪论、线性表，再布置作业《实验一》，下周五截止」→ 1 张卡 4 步；
+          取消无写入；checkpoints 返回 step 3/2/1/0；<code>/resume/not-a-run</code> 404。
+        </div>
+      </div>
+    </div>
+
+    <div class="grid g2" style="margin-top:14px">
+      <div class="callout">
+        <span class="tag">可回归</span>
+        单测 <b>183 个全绿</b>（P6 当时；P7 后为 195），新增模板 / 用量 / 补偿 / 跨域写 / checkpointer / 注入 6 个测试文件；
+        路由评测 <b>49/49</b>；工具清单 45（48 − 3 个内部回滚工具）。
+      </div>
+      <div class="callout warn">
+        <span class="tag">如实说明</span>
+        仍然没有接 Kimi，<code>workbench.*</code> 只出模板草稿；补偿不是分布式事务，失败窗口内的并发修改可能让回滚不完整；
+        上传文件 / 模板草稿只能手动处理；断点恢复只覆盖已规划好的多步写；注入隔离是输入清洗，不是沙箱。
+      </div>
+    </div>
+  </section>
+  <!-- 30 -->
+  <section id="s30">
+    <div class="sec-head">
+      <div class="sec-num">30</div>
+      <div>
+        <h2>P7 已落地：统一执行网关、scopes、token 预算、任务记录（2026-11-19）</h2>
+        <p>把「协作协议」补成完整的一条路：不再只读走子 Agent、写操作和 DAG 各走各的。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">五件事</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><b>统一执行网关</b>：只读批、DAG 节点、动态扇出、确认后的写操作全部走 <code>TaskBrief → 子 Agent → TaskResult</code>；主图写路径保留「顺序执行 + 回读校验」。</div></li>
+          <li><span class="dot">2</span><div><b>scopes 真生效</b>：JWT 带 <code>scopes / scope</code> 时，必须与配置命中至少一个；VTR 当前 JWT 没有该声明，读不到就放行，由 VTR 最终裁决。</div></li>
+          <li><span class="dot">3</span><div><b>token 预算</b>：按 <code>run_id + agent_id</code> 累计估算，达到 <code>policy.max_tokens</code> 后返回 429；<code>method=estimate:char</code>，不冒充供应商计费。</div></li>
+          <li><span class="dot">4</span><div><b>任务记录</b>：<code>sub_agent_task</code> 表 + <code>GET /api/agent/tasks/{runId}</code>，能看 agent / 工具 / 成败 / 耗时 / token；确认卡存 <code>run_id</code>，确认轮仍归属最初那次运行。</div></li>
+          <li><span class="dot">5</span><div><b>迭代上限与超时</b>：<code>graph.max_iterations</code> 小于 1 直接拒绝；<code>policy.timeout_ms</code> 超时标 <code>TIMEOUT</code>，如实说明底层 HTTP 可能仍在收尾。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">真机与回归</h3>
+        <ul class="checklist">
+          <li><span class="dot">✓</span><div><b>DAG</b>：「详情、章节、课件一起看」→ 3 条 <code>sub_task</code> 事件，任务接口 3 条 DONE。</div></li>
+          <li><span class="dot">✓</span><div><b>只读批</b>：「章节和课件」→ 2 条并发任务记录。</div></li>
+          <li><span class="dot">✓</span><div><b>写操作</b>：确认后由子 Agent 建章成功，任务记录归属最初 run；验证完已归档清理。</div></li>
+          <li><span class="dot">✓</span><div><b>顺手修复</b>：<code>_run_read_batch</code> 的 <code>total</code> 未定义会让多只读动作 <code>NameError</code>；附件字段不再被参数归一化过滤。</div></li>
+        </ul>
+        <div class="callout" style="margin-top:12px">
+          <span class="tag">可回归</span>
+          单测 <b>195 个全绿</b>（新增 <code>test_p7_gateway.py</code>）；路由评测 <b>49/49</b>；对外工具仍是 45 个（48 − 3 个内部回滚工具）。
+        </div>
+      </div>
+    </div>
+
+    <div class="grid g2" style="margin-top:14px">
+      <div class="callout">
+        <span class="tag">仍然没做</span>
+        没有模型 Planner / 自主拆解；没有子 Agent 独立进程 / 记忆 / 通信；没有真正的请求级取消；通知 / 考试 / 成绩 / 提交批改 / 建班 / 教师画像仍未接。
+      </div>
+      <div class="callout warn">
+        <span class="tag">如实说明</span>
+        超时只停止等待，底层 HTTP 线程可能仍在收尾，不假装取消成功；token 是字符估算，不是供应商账单；Kimi 仍未接入，<code>workbench.*</code> 只出模板草稿。
+      </div>
+    </div>
+  </section>
+  <!-- 31 -->
+  <section id="s31">
+    <div class="sec-head">
+      <div class="sec-num">31</div>
+      <div>
+        <h2>P8 已落地：回滚观测、子任务弹窗、路由修复（2026-11-19）</h2>
+        <p>把「能看见」补到失败路径：回滚不再只出现在回复里，也能按 run 查到每一条逆操作。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">三件事</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><b>回滚进任务表</b>：<code>_compensate()</code> 的每条逆操作都写 <code>sub_agent_task</code>，状态 <code>DONE / FAILED / MANUAL</code>；审计与任务统一归属 <code>progress_run_id or run_id</code>。</div></li>
+          <li><span class="dot">2</span><div><b>前端看得见</b>：助手消息显示「N 个子任务」，点开按 run 查每个任务的 Agent / 工具 / 状态 / 耗时 / token；运行统计弹窗新增子任务区块。</div></li>
+          <li><span class="dot">3</span><div><b>路由修复</b>：「加两章：绪论、线性表，再给量子力学班布置作业《实验一》」不再把作业段和截止时间当成章节。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">真机</h3>
+        <div class="callout">
+          <span class="tag">预期失败</span>
+          四步跨域写：建课 → 加两章 → 给不存在的「量子力学班」布置作业；第 4 步失败，
+          回滚 3 步全部成功；最初 run 下 7 条任务（3 写 + 1 条班级解析失败 + 3 回滚），估算 483 tokens；
+          回复同时保留失败原因与「已回滚：加章节、加章节、建课程」。
+        </div>
+        <div class="callout warn" style="margin-top:12px">
+          <span class="tag">边界</span>
+          动作在进入子 Agent 前失败（如班级解析不到）也会记一条 <code>FAILED</code> 任务；参数解析阶段的缺参反问不算任务；真实请求级取消仍未做；token 仍是字符估算。
+        </div>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:14px">
+      <span class="tag">可回归</span>
+      单测 <b>200 个全绿</b>（新增回滚任务记录 / 子任务汇总 / 预派发失败 / 班级在动词前的跨域写用例）；路由评测 <b>49/49</b>；前端 <code>vite build</code> 通过。
+    </div>
+  </section>
+  <!-- 32 -->
+  <section id="s32">
+    <div class="sec-head">
+      <div class="sec-num">32</div>
+      <div>
+        <h2>P9 三大缺口落地（2026-11-20）</h2>
+        <p>针对「功能 / 多 Agent 协作 / 两方案合并」三份缺口清单，派 3 个子 Agent 串行补齐。</p>
+      </div>
+    </div>
+
+    <div class="grid g3">
+      <div>
+        <h3 style="margin-top:0">通知 / 考试 / 测验（只读）</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>notice.*</code> / <code>notification.*</code> / <code>exam.*</code> / <code>quiz.*</code> 共 <b>7 个 R0 工具</b>，全部走 VTR 已有 Controller。</div></li>
+          <li><span class="dot">2</span><div>诚实边界：「公告未读」后端未实现（不做假工具）；「章节测验」后端不暴露 course 级接口，<code>quiz.list</code> 必须带 <code>sectionId</code>，缺就反问。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">工作台拆表（班级 + 学生）</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>新增 <code>workbench_class</code> / <code>workbench_student</code> 镜像表 + <code>/api/workbench/classes*</code> 结构化 API；<code>state_json</code> 仍是 UI 真相源，双向同步、同一事务、防越权。</div></li>
+          <li><span class="dot">2</span><div>Agent 工具 <code>workbench.class_*</code> / <code>workbench.student_*</code> 共 6 个（R0×2 / R2×3 / R3×1）；路由新增 6 条评测用例。</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">Planner + Agent 级评测</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>app/graph/planner.py</code>：<code>RulePlanner</code>（默认）+ <code>ModelPlanner</code>（OpenAI 兼容，7 种静默回退路径），<code>done</code> 事件带 <code>planner: {mode, fallback}</code>。</div></li>
+          <li><span class="dot">2</span><div><code>evals/agent_cases.json</code> <b>36 条</b> + <code>app/eval/agent_eval.py</code> + <code>/api/agent/eval/plan</code>，不依赖 VTR / 模型，可进 CI。</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:14px">
+      <span class="tag">可回归</span>
+      单测 <b>259 全绿</b>；路由评测 <b>70/70</b>；Planner 评测 <b>36/36</b>；前端 <code>vite build</code> 通过。
+    </div>
+    <div class="callout warn" style="margin-top:12px">
+      <span class="tag">边界</span>
+      <code>/api/workbench/classes*</code> 只有代码，8080 仍跑旧 classloader，需重启后端才生效（Java 全量编译被既有脏文件挡住）；Planner 模型路径未接真实 LLM；工作台课表 / 值日 / 成绩 / 档案仍未拆表。
+    </div>
+  </section>
+
+  <!-- 33 -->
+  <section id="s33">
+    <div class="sec-head">
+      <div class="sec-num">33</div>
+      <div>
+        <h2>P9 收口：JDK 编译修复 + 8080 重启 + 工作台真机联调（2026-11-20）</h2>
+        <p>P9 的三块代码全部落地，但 8080 仍跑旧 classloader。这一节把编译错修掉、重启后端、真机跑通 Agent 对话。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">JDK 编译修复</h3>
+        <p>仓库默认 <code>JAVA_HOME</code> 指向 JDK 27，而 Lombok 1.18.30（Spring Boot 2.7.18 自带）不支持 JDK 27，导致 <code>@Data</code> 注解处理器静默失败 → 337 个文件里 200 个「找不到符号」。
+        <code>./mvnw compile</code> 下 Lombok 1.18.42 已修复，JDK 17 下 <b>BUILD SUCCESS</b>。</p>
+      </div>
+      <div>
+        <h3 style="margin-top:0">真机联调</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>「我在工作台有哪些班」→ Agent 回复「工作台里共有 2 个班」（实时，不是 mock）</div></li>
+          <li><span class="dot">2</span><div>「在工作台建一个班叫P9联调二班」→ R2 确认卡 → 服务端 <code>GET /api/workbench/classes</code> 同步显示</div></li>
+          <li><span class="dot">3</span><div>越权防护：数字 <code>{id}</code> 走 <code>classRepository.findById</code> + <code>requireOwner</code>，stateId 走 <code>findByTeacherIdAndStateId</code>，均校验 <code>teacherId</code></div></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout warn" style="margin-top:14px">
+      <span class="tag">既有 bug，本轮未修</span>
+      <code>POST /{id}/students</code> 的 message 说「已添加 0 名」，实际 <code>data</code> 里有正确的新学生（<code>studentRepository.findByClassIdOrderBySortOrderAscIdAsc</code> 返回全量而非增量）。
+      数字 <code>{id}</code> 路径参数会被 <code>call_tool()</code> 补进 query，Spring 忽略多余 query，不影响功能。
+    </div>
+
+    <div class="callout" style="margin-top:12px">
+      <span class="tag">可回归</span>
+      agent-service <b>259 单测全绿</b>；路由评测 <b>70/70</b>；Planner 评测 <b>36/36</b>；8080 已重启，<code>/health</code> 正常。
+    </div>
+  </section>
+
+  <!-- 34 -->
+  <section id="s34">
+    <div class="sec-head">
+      <div class="sec-num">34</div>
+      <div>
+        <h2>bug 修复 + 工作台班级全景（2026-11-20 晚）</h2>
+        <p>修掉三个真机暴露的 bug；把工作台里原本「看不见」的课表 / 值日 / 座位 / 成绩 / 作业 / 档案做成只读全景，Agent 能直接答。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">修的三个 bug</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>「已添加 0 名学生」：全量重建镜像表后班级主键已变，仍用旧 id 查 → 改按 <code>stateId</code> 重取；现在返回「已添加 1 名学生： 王五」</div></li>
+          <li><span class="dot">2</span><div>班级 / 学生解析统一用 <code>stateId</code>，不再用会变的自增主键</div></li>
+          <li><span class="dot">3</span><div>R3 移除学生必报「还缺 studentId」：<code>_prepare_action</code> 只判空没写回，已补</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">新能力：班级全景（只读）</h3>
+        <p><code>GET /api/workbench/classes/{id}/overview</code> 直接解析 <code>state_json</code>：
+        课表（按星期 + 节次）、值日、座位（含未排）、成绩（平均/最高/最低得分率 + 缺考）、作业（完成/重做/缺交/未记）、档案（成长记录 / 考勤 / 积分）。</p>
+        <p>Agent 工具 <code>workbench.class_overview</code>（R0），路由词：课表 / 值日 / 座位 / 成绩 / 作业 / 档案。</p>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:14px">
+      <span class="tag">真机输出</span>
+      「工作台P9全景演示班的成绩」→ 回复：课表 2 节；值日 周一 甲同学、乙同学；座位已排 2 人、还没排 丙同学；
+      成绩《P9 期中演示》平均 80%（2 人有分，满分 100）；作业已完成 1/3、缺交 1 人；成长记录 1 条。
+    </div>
+
+    <div class="callout warn" style="margin-top:12px">
+      <span class="tag">本轮踩坑</span>
+      本地 <code>~/.m2/repository</code> 被清空（200MB → 26MB），编译全报「找不到符号」，按 classpath 清单重下 142 个 jar 才恢复；
+      手工 <code>javac</code> 编译 Spring 代码必须加 <code>-parameters</code>，否则启动后接口全 500。
+    </div>
+
+    <div class="callout" style="margin-top:12px">
+      <span class="tag">仍然只读 / 未接</span>
+      课表 / 值日 / 座位 / 成绩的<b>写入</b>仍要去工作台页面；发通知（教师 403）、发布考试（需题库审核）、作业批改（缺两级 id 解析）本轮未接。
+      <br>回归：<b>268 单测</b> · 路由 <b>85/85</b> · Planner <b>36/36</b> · 工具 <b>62</b>。
+    </div>
+  </section>
+
+  <section id="s35">
+    <div class="sec-head">
+      <div class="sec-num">35</div>
+      <div>
+        <h2>P10 作业批改：提交情况 + 人工评分（2026-11-21）</h2>
+        <p>后端 `GET /assignments/{id}/submissions/all` 与 `POST /submissions/{id}/review` 本来就齐全，
+        补上 Agent 侧的两级解析（作业名 → assignmentId、学生名 → 最近一次 submissionId），对话里能问「谁没交」、能给人工分 + 评语。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">新增两个工具</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>assignment.submissions</code>（R0）：某份作业的全部提交，按学生取最近一次算「交了多少 / 谁没交」</div></li>
+          <li><span class="dot">2</span><div><code>assignment.review</code>（R2）：人工分 + 评语 + isFinal；确认后调 <code>/review</code>，再回读确认</div></li>
+          <li><span class="dot">3</span><div>后端 <code>SubmissionQueryDTO</code> 的过滤参数实际不生效，工具层只透传分页，过滤都在 Agent 侧做（已写进 yaml hint）</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">路由与解析</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>extract_assignment_review_request()</code>：批改 / 打分 / 判分 → review；交了多少 / 谁没交 / 成绩 / 平均分 → submissions</div></li>
+          <li><span class="dot">2</span><div>排在 24 模板之前，「批改…评语…」不被「学科评语」抢走；「工作台…」一律不碰</div></li>
+          <li><span class="dot">3</span><div><code>_resolve_assignment()</code> + <code>_resolve_submission()</code>：同学生交多次取 <code>submittedAt</code> 最新一次；没点名班级时自动用作业自己的 <code>classroomId</code> 算未交名单</div></li>
+          <li><span class="dot">4</span><div>标题噪声：先把书名号里的标题摘掉再判关键词，「P10批改演示作业」里的「批改」不会把「查成绩」误判成「要批改」</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:14px">
+      <span class="tag">真机输出</span>
+      造了 <code>assignmentId=3</code>（TEXT，课程 10，教学班 1）+ 林一 / 周一鸣各一次提交：
+      「作业《P10批改演示作业》交了多少人，谁还没交」→ 收到 2 份提交、已评分 0 人、未交：陈可、唐小满；
+      「批改…里林一的提交，给 10 分，评语：客观题不错」→ R2 确认 → 回读 <code>manual 10 / total 70 / GRADED</code>。
+      再查成绩，林一显示「已评分，人工分 10，总分 70（自动分 60 + 人工分 10）」。
+    </div>
+
+    <div class="callout warn" style="margin-top:12px">
+      <span class="tag">诚实边界</span>
+      学生提交作业（需要学生身份）、批量按题给分（后端 DTO 只有整份 score + codeComments）、催交，本轮未接；考试成绩统计已在 P10 收口 2 补齐（见下节）。
+      <br>回归：<b>297 单测</b> · 路由 <b>98/98</b> · Planner <b>36/36</b> · 工具 <b>64</b> · <code>validate_configs().ok=true</code>。
+    </div>
+  </section>
+
+  <section id="s36">
+    <div class="sec-head">
+      <div class="sec-num">36</div>
+      <div>
+        <h2>P10 收口 2：考试成绩统计（exam.results）落地（2026-11-21 晚）</h2>
+        <p>新增 `GET /api/exams/{id}/results`（ExamController）+ 两个 repository 方法，
+        Agent 侧加 `exam.results`（R0）+ 两级解析（考试标题 → examId）+ 路由分支，对话里能直接问「《X》的及格率 / 平均分 / 谁考得最好」。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">后端</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>ExamController.results()</code>：教师权限，按课程构建者校验；每个学生的最近一次已提交答卷（SUBMITTED / REVIEWED / PENDING_REVIEW）</div></li>
+          <li><span class="dot">2</span><div>汇总：参与人数 / 平均分 / 最高 / 最低 / 分数段（0-59 / 60-74 / 75-89 / 90-100）/ 及格率 / 各题正确率 / 逐生得分</div></li>
+          <li><span class="dot">3</span><div>新增 <code>QuizAttemptRepository.findByQuizId</code> + <code>QuizAnswerRepository.findByQuestionIdAndExamId</code>（JPQL 用 <code>exists</code> 避免 join 语法坑）</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">Agent</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>exam.results</code>（R0，<code>app/tools/exam.yaml</code>）：<code>GET /api/exams/{id}/results</code>，必填 <code>id</code></div></li>
+          <li><span class="dot">2</span><div>两级解析：<code>_resolve_exam()</code> 按考试标题精确匹配（「期中考试 / 期末考试 / 单元测试」），没点名时按课程取最近一场</div></li>
+          <li><span class="dot">3</span><div>路由：<code>extract_exam_results_request()</code> 排在 24 模板之前，避免「《X》的及格率 / 得分率」被「试卷分析报告」「试卷讲评课」抢走；「工作台 / 作业」语境不碰</div></li>
+          <li><span class="dot">4</span><div>回复：「共 4 人参与，平均 61 分，最高 80，最低 40，及格率 50%」+ 分数段 + 正确率偏低的题 + 最高 3 名</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:14px">
+      <span class="tag">真机输出</span>
+      造了 <code>examId=1</code>（P10 成绩统计演示考试，3 题，PUBLISHED）+ 4 名学生各一次答卷（80/70/55/40）：
+      「《数据结构演示课》的考试成绩统计」→ 平均分 61 · 最高 80 · 最低 40 · 及格率 50% · 分数段 0-59 2 人 / 60-74 1 人 / 75-89 1 人；各题正确率 50%。
+    </div>
+
+    <div class="callout warn" style="margin-top:12px">
+      <span class="tag">诚实边界</span>
+      学生提交考试（需要学生身份）、批量阅卷 / 按题给分（后端 <code>QuizAnswer</code> 只有整题 <code>correct</code> 布尔 + 分数，没有逐题结构），本轮未接。
+      <br>回归：<b>313 单测</b> · 路由 <b>108/108</b> · Planner <b>36/36</b> · 工具 <b>65</b> · <code>validate_configs().ok=true</code>。
+    </div>
+  </section>
+  <section id="s37">
+    <div class="sec-head">
+      <div class="sec-num">37</div>
+      <div>
+        <h2>微信式聊天 + 消息总线 + 删除首页（2026-11-22）</h2>
+        <p>新增 <code>/chat</code>：左侧会话列表 + 右侧气泡对话，消息落库、多端实时同步、确认卡可还原；
+        删除「薪火研堂大门」欢迎页，<code>/</code> 直接进聊天。消息总线是本机轻量实现，不是 Redis——这一点页面和 README 都写明。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">消息总线（诚实版）</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><b>持久化</b>：SQLite <code>agent_message</code>（<code>message_id / session_id / user_id / role / content / run_id / created_at</code>）</div></li>
+          <li><span class="dot">2</span><div><b>实时广播</b>：<code>app/bus.py</code> 进程内 pub/sub + <code>GET /api/agent/channel/stream</code>（SSE），topic 为 <code>user:&lt;sub&gt;</code> / <code>session:&lt;sid&gt;</code>；<b>不是 Redis / RabbitMQ / RocketMQ</b>，跨进程不广播</div></li>
+          <li><span class="dot">3</span><div><b>用户键</b>：取 JWT 的 <code>sub</code>，重新登录后历史仍对得上；不校验签名，权限仍由 VTR 裁决</div></li>
+          <li><span class="dot">4</span><div><b>确认卡还原</b>：<code>GET /api/agent/sessions/{id}/pending</code> 读 <code>pending_action</code> 的 <code>PENDING</code> 行</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">前端 /chat</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>ChatView.vue</code>：会话列表（头像 / 标题 / 末条消息 / 时间）+ 气泡（assistant 白底 / user 浅绿）+ 快捷问题</div></li>
+          <li><span class="dot">2</span><div><b>执行轨迹</b>：<code>plan</code> → 「执行计划 · 只读 · N 步」；<code>tool_start</code> → 运行中；<code>tool_result</code> → 实测毫秒（<code>performance.now()</code>），失败变红</div></li>
+          <li><span class="dot">3</span><div><b>确认卡</b>：直接出现在消息流里，带子 Agent 中文名 + 风险等级；确认后移除并写入「确认执行：xxx」</div></li>
+          <li><span class="dot">4</span><div><b>多端同步</b>：频道断线 3–4 秒自动重连；<code>/chat</code>、<code>/agent</code> 隐藏全局浮动助手</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:14px">
+      <span class="tag">新增接口</span>
+      <code>GET /api/agent/sessions</code>（会话列表）· <code>GET /api/agent/sessions/{id}/messages</code>（历史）·
+      <code>GET /api/agent/sessions/{id}/pending</code>（未处理确认卡）· <code>GET /api/agent/channel/stream</code>（用户级 SSE 频道）。
+    </div>
+
+    <div class="callout" style="margin-top:12px">
+      <span class="tag">删除首页</span>
+      删除 <code>DashboardView.vue</code>；<code>/dashboard</code> 路由、菜单「首页」、登录 / 科普跳转、未知路由全部改到 <code>/chat</code>；
+      <code>AppLayout.vue</code> 去掉 dashboard 分支，<code>style.css</code> 清掉 <code>.dashboard-page</code> 死 CSS。
+    </div>
+
+    <div class="callout warn" style="margin-top:12px">
+      <span class="tag">诚实边界</span>
+      消息总线是<b>进程内 SSE 广播</b>：agent-service 重启后内存订阅丢失（消息不丢，重连靠 REST 历史补齐）；多实例部署需要换成真正的中间件。
+      <br>回归：<b>322 单测</b>（新增 9 条 <code>test_chat_bus.py</code>）· 路由 <b>108/108</b> · Planner <b>36/36</b> · <code>npm run build</code> 通过。
+      <br>真机：<code>/chat</code> 问「《数据结构演示课》的考试成绩统计」→ 平均 61 / 最高 80 / 及格率 50%；「在工作台建一个班叫高一(11)班」→ 确认卡 → 已创建班级（ID 37）。
+    </div>
+  </section>
+  <section id="s38">
+    <div class="sec-head">
+      <div class="sec-num">38</div>
+      <div>
+        <h2>回复里的「核对入口」链接（2026-11-22）</h2>
+        <p>写操作不能只说「已经改好了」：回复末尾带一个可点击的站内入口，直接跳到对应页面自己核对。
+        例如加章节 → 点链接进课程页，能看到新章节；成绩统计 → 进课程页核对；工作台建班 → 进工作台。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">后端</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>新增 <code>app/links.py</code>：<code>target_for()</code> 按工具决定路径，<code>verify_line()</code> 拼 Markdown 链接，<code>verify_line_for_results()</code> 给批量写去重</div></li>
+          <li><span class="dot">2</span><div><code>_compose_reply()</code> 的写操作分支统一追加 <code>👉 核对入口：[...](...)</code>：建课程 / 加章节 / 加课件 / 布置作业 / 批改 / 工作台建班改名加人 / 模板草稿 / 成绩统计</div></li>
+          <li><span class="dot">3</span><div>路径：课程类 <code>/courseware?courseId=&lt;id&gt;</code>，作业类 <code>/assignments?courseId=&lt;id&gt;</code>，工作台类 <code>/workbench</code></div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">前端 + 路由修复</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>新增 <code>AgentMessageText.vue</code>：解析 <code>[文案](/路径)</code> 渲染成 <code>&lt;router-link&gt;</code>，<code>/chat</code> 与 <code>/agent</code> 共用</div></li>
+          <li><span class="dot">2</span><div><b>只渲染站内路径</b>（<code>/</code> 开头）；知识库原文里的外部链接只保留文案，避免不可信文本变成可点击跳转</div></li>
+          <li><span class="dot">3</span><div>修 <code>extract_chapter()</code>：原实现每个引号模式只 <code>search</code> 一次，两个书名号时章节名解析错；改成 <code>finditer</code> 按位置取第 1、2 个，并去掉「叫 X 的章节」的尾缀</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:14px">
+      <span class="tag">真机输出</span>
+      「在《数据结构演示课》下加一个章节《验证链接演示章》」→ 确认卡 → 回复：
+      <code>在课程《数据结构演示课》下已添加章节《验证链接演示章》（ID 36）。已回读确认出现在章节列表里。</code><br>
+      <code>👉 核对入口：[在《数据结构演示课》课程页查看章节](/courseware?courseId=10)</code><br>
+      在 <code>/chat</code> 点链接 → 跳到 <code>/courseware?courseId=10</code>，页面正文能看到「验证链接演示章」。
+    </div>
+
+    <div class="callout warn" style="margin-top:12px">
+      <span class="tag">诚实边界</span>
+      链接只覆盖已有页面：考试成绩暂时也指向课程页（教师端没有独立考试详情路由，<code>exam-detail</code> 只对学生开放）；
+      工作台课表 / 值日 / 座位 / 成绩仍不能在对话里写，链接只能带你去页面手动改。
+      <br>回归：<b>346 单测</b>（新增 <code>test_links.py</code> 10 条 + <code>test_router.py</code> 3 条）· 路由 <b>108/108</b> · Planner <b>36/36</b>。
+    </div>
+  </section>
+  <section id="s39">
+    <div class="sec-head">
+      <div class="sec-num">39</div>
+      <div>
+        <h2>消息改成群聊：多群 + 教学 / 通知机器人（2026-11-22）</h2>
+        <p>「消息」原来只有 1:1 会话。现在改成群聊：可以建多个群，群里默认是我 + 教学机器人 + 可选通知机器人；
+        群可以改名、删除，通知机器人能在群里发站内通知。群 ID 复用原来的 <code>session_id</code>，执行链路不用改协议。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">数据与接口</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>新增 <code>agent_group</code> 表（<code>group_id / owner_id / title / kind / members_json</code>）；<code>agent_message</code> 增加 <code>sender_id / sender_name / sender_type</code></div></li>
+          <li><span class="dot">2</span><div><code>GET/POST /api/agent/groups</code>、<code>PATCH/DELETE /api/agent/groups/{id}</code>、<code>POST /groups/{id}/notify</code>、<code>GET /groups/{id}/messages</code>、<code>/pending</code></div></li>
+          <li><span class="dot">3</span><div>老会话自动回填：只有消息、没有群行时补成 <code>direct</code> 群，标题取首条用户消息；已有群名不覆盖</div></li>
+          <li><span class="dot">4</span><div>群列表预览把 <code>[文案](/路径)</code> 还原成「文案」，不再露出原始 Markdown</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">前端</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>ChatView.vue</code>：群头像「群」/ 单聊头像「AI」；「＋ 对话」懒创建 1:1，「＋ 群聊」填群名 + 是否拉通知机器人</div></li>
+          <li><span class="dot">2</span><div>群头显示「N 位成员 · 我、教学机器人、通知机器人」，右侧「改名 / 删除 / 发通知」</div></li>
+          <li><span class="dot">3</span><div>群消息显示发送者；通知机器人消息用琥珀色左边框区分；频道同步也带发送者字段</div></li>
+          <li><span class="dot">4</span><div>群欢迎页明确写「学生端还没有聊天入口，群里暂时只有你和机器人」</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <table style="margin-top:14px">
+      <thead><tr><th>能力</th><th>实现</th><th>诚实边界</th></tr></thead>
+      <tbody>
+        <tr><td>多群 / 单聊</td><td><code>agent_group</code> + 复用 <code>session_id</code></td><td>群成员只有我 + 两个机器人，不能拉学生</td></tr>
+        <tr><td>教学机器人</td><td><code>sender=bot-teaching</code>，即原来的主 Agent 回复</td><td>回复能力仍受工具白名单和确认机制约束</td></tr>
+        <tr><td>通知机器人</td><td><code>POST /groups/{id}/notify</code> → <code>sender=bot-notify</code> 落库 + 广播</td><td><b>站内群消息</b>，不是微信 / 短信 / App 推送；不写 VTR 通知表</td></tr>
+        <tr><td>实时同步</td><td><code>app/bus.py</code> 进程内 SSE + SQLite 持久化</td><td>不是 Redis / RabbitMQ，跨进程不广播；重连靠 REST 补齐</td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout" style="margin-top:14px">
+      <span class="tag">真机验证</span>
+      在 <code>/chat</code> 点「＋ 群聊」建「浏览器验证群」→ 群头显示 3 位成员 →
+      群里问「现在有哪些课程」→ 教学机器人回复；发通知后出现「通知机器人」琥珀色气泡 →
+      改名立即生效 → 删除后列表消失。新建单聊第一条消息后自动进列表；建群后刷新页面，群和消息仍在。
+    </div>
+
+    <div class="callout warn" style="margin-top:12px">
+      <span class="tag">诚实边界</span>
+      学生端目前没有聊天入口，所以「建一个老师 + 学生的群」这件事<strong>没有做</strong>，也没有用假成员占位；
+      通知机器人只是 agent 自己的站内群消息，和 VTR 的通知 / 公告表是两件事（教师账号调 VTR 发通知仍 403）。
+      <br>回归：<b>346 单测</b>（新增 <code>test_groups.py</code> 11 条）· 路由 <b>108/108</b> · Planner <b>36/36</b> · <code>npm run build</code> 通过。
+    </div>
+  </section>
+
+  <section id="s40">
+    <div class="sec-head">
+      <div class="sec-num">40</div>
+      <div>
+        <h2>群聊拉真实学生 + 学生账号实测 + 两级布局（2026-11-23）</h2>
+        <p>群聊不再只有「我 + 机器人」：教师可以从教学班拉真实学生进群，学生用自己的账号登录后能看到群和全部历史、也能发言。
+        消息页改成 QQ / 微信那样——先在列表里点会话，点进去才是聊天。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">后端</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>群成员增加 <code>type=member</code> 的真实用户，id 为 <code>u&lt;邮箱&gt;</code>；<code>_can_access_group()</code> 统一放行群主 + 成员</div></li>
+          <li><span class="dot">2</span><div><code>POST /groups/{id}/members</code>（拉人）、<code>DELETE /groups/{id}/members/{user_key}</code>（移人）、<code>GET /groups/{id}/candidates</code>（教学班学生候选）</div></li>
+          <li><span class="dot">3</span><div>用户消息写入真实 <code>sender_id</code>；<code>bus.publish_group_message</code> 广播到每个群成员各自的 <code>user:&lt;uid&gt;</code></div></li>
+          <li><span class="dot">4</span><div>四个子 Agent 与 <code>/chat</code> 路由增加 <code>STUDENT</code>；学生能用什么仍由 VTR 权限裁决</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">前端与实测</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>两级布局：列表页只显示列表；进入会话后隐藏列表，显示「← 返回」</div></li>
+          <li><span class="dot">2</span><div>群头「成员」弹窗：看成员、拉教学班学生、移出成员；群主专属</div></li>
+          <li><span class="dot">3</span><div>新建学生账号 <code>demo-student-05@vtr.com</code>（赵五五，userId=57），加入教学班 1</div></li>
+          <li><span class="dot">4</span><div>真机：教师建群 → 拉赵五五 → 学生登录看群 / 发消息 → 教学机器人回复 → 教师端可见；351 单测全绿</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <table style="margin-top:14px">
+      <thead><tr><th>能力</th><th>实现</th><th>诚实边界</th></tr></thead>
+      <tbody>
+        <tr><td>拉真实学生</td><td>群成员 <code>type=member</code> + 教学班候选接口</td><td>学生账号必须已存在；候选只来自当前教师名下教学班</td></tr>
+        <tr><td>学生登录聊天</td><td><code>/chat</code> 路由允许 <code>STUDENT</code>，子 Agent 白名单加 <code>STUDENT</code></td><td>学生只应看消息 / 发消息 / 发通知；业务写操作仍受 VTR 权限限制</td></tr>
+        <tr><td>两级布局</td><td><code>.chat-detail</code> 隐藏列表 + 显示返回</td><td>纯前端布局，不改数据协议</td></tr>
+        <tr><td>实时同步</td><td>进程内 SSE 广播到所有群成员</td><td>不是 Redis / RabbitMQ；离线端靠 REST 历史补齐</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="s41">
+    <div class="sec-head">
+      <div class="sec-num">41</div>
+      <div>
+        <h2>真实账号好友 + 私聊 + 多机器人（2026-11-23）</h2>
+        <p>「添加好友」改成真实账号之间的关系：按昵称 / 邮箱 / 账号搜人 → 发申请 → 对方同意 → 自动建 1:1 私聊，两边消息互通。
+        同时机器人可以有多个，并且能在会话里主动发话（内容由人填写，未接 LLM）。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">用户目录与好友关系</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>VTR 新增 <code>GET /api/users/directory</code>：已登录即可按昵称 / 邮箱 / 账号搜人，只返回昵称、角色、头像、打码邮箱</div></li>
+          <li><span class="dot">2</span><div>新增 <code>agent_friend</code>：每段关系存两行（A→B / B→A），状态 <code>pending_out / pending_in / accepted</code></div></li>
+          <li><span class="dot">3</span><div>同意后自动建 <code>kind=direct</code> 私聊（<code>dm_</code> 前缀），成员就是两个真实账号；<code>open_friend_chat()</code> 幂等复用</div></li>
+          <li><span class="dot">4</span><div>互相申请自动通过；删好友同时删 1:1 会话和消息；申请通过 SSE <code>friend_request / friend_accepted</code> 实时通知</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">私聊、机器人与前端</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>纯真人会话 <code>POST /groups/{id}/messages</code> 只落库 + 广播，不触发教学 Agent；有机器人的会话走 <code>run/stream</code></div></li>
+          <li><span class="dot">2</span><div>消息按 <code>senderId</code> 区分「我 / 对方」，对方在左并显示真实昵称</div></li>
+          <li><span class="dot">3</span><div><code>agent_bot</code> 机器人 roster，默认教学 / 通知机器人不可删；主键改为 <code>(owner_id, bot_id)</code>，每个账号都有自己的一套</div></li>
+          <li><span class="dot">4</span><div>左侧「好友 / 机器人 / 群聊」三段；「＋ 好友」弹窗含搜人 + 新的朋友；群头「发话」让机器人主动发一条站内消息</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <table style="margin-top:14px">
+      <thead><tr><th>能力</th><th>实现</th><th>诚实边界</th></tr></thead>
+      <tbody>
+        <tr><td>加好友</td><td>VTR 用户目录 + <code>agent_friend</code> 双向申请 / 通过</td><td>本机站内好友，不是微信好友，不能跨部署</td></tr>
+        <tr><td>1:1 私聊</td><td><code>kind=direct</code> + 纯真人消息接口 + SSE 广播</td><td>单机 SQLite + 进程内广播；多实例要换共享存储 / 中间件</td></tr>
+        <tr><td>多机器人</td><td><code>agent_bot</code> roster，可自建 / 改名 / 停用 / 删除</td><td>人格提示词只是标签，没有接 LLM</td></tr>
+        <tr><td>机器人主动发话</td><td><code>POST /bots/{id}/proactive</code>，机器人必须在该会话里</td><td>内容由发起人填写，不假装会自主生成</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:12px;color:var(--text-soft)">回归：<b>367 单测</b>（新增好友 8 条 + 机器人 7 条）· 路由 <b>108/108</b> · Planner <b>36/36</b> · <code>npm run build</code> 通过。
+    真实账号实测：教师搜「赵」→ 加赵五五 → 学生同意 → 双方私聊互通；浏览器两端均验证。</p>
+  </section>
+
+  <section id="s42">
+    <div class="sec-head">
+      <div class="sec-num">42</div>
+      <div>
+        <h2>群内多机器人 + 自动发言（2026-11-23）</h2>
+        <p>群主可以把自己的多个机器人拉进群；机器人能按间隔自动发一条模板消息，消息上明确标「自动发言（模板）」。
+        同时补齐好友申请撤回和真人私聊「删除好友」的语义。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">群内机器人</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>POST /groups/{id}/bots</code> 把 roster 里的机器人写进群成员；重复加入幂等</div></li>
+          <li><span class="dot">2</span><div><code>GET /groups/{id}/bots</code> 返回「群里 / 可加入」两组，前端成员弹窗直接挑</div></li>
+          <li><span class="dot">3</span><div><code>DELETE /groups/{id}/bots/{botId}</code> 移出；教学机器人是问答入口，409 拒绝</div></li>
+          <li><span class="dot">4</span><div>移出机器人会顺手关掉它的自动发言，避免空转</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">自动发言（模板）</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>新表 <code>agent_auto_speak</code>：机器人 / 间隔 / 开关 / 上次时间 / 模板游标，默认关闭</div></li>
+          <li><span class="dot">2</span><div><code>app/autospeak.py</code> 按游标轮换模板，写入 <code>sender_type=auto</code> 并广播给群成员</div></li>
+          <li><span class="dot">3</span><div>15 秒轮询后台线程；<code>POST /api/agent/auto-speak/tick</code> 可手动验收到期</div></li>
+          <li><span class="dot">4</span><div>群头「自动发言」弹窗：开关 / 机器人 / 间隔；消息带「自动发言（模板）」标签</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <table style="margin-top:14px">
+      <thead><tr><th>能力</th><th>实现</th><th>诚实边界</th></tr></thead>
+      <tbody>
+        <tr><td>群内多机器人</td><td>群 <code>members_json</code> 支持多个 <code>type=bot</code></td><td>只有群主能加 / 移；教学机器人不可移</td></tr>
+        <tr><td>自动发言</td><td><code>agent_auto_speak</code> + <code>autospeak.py</code> 模板轮换 + 15 秒轮询</td><td>固定模板，不是 LLM 生成；站内群消息，不是微信 / 短信推送</td></tr>
+        <tr><td>调度</td><td>agent-service 进程内后台线程</td><td>不是 Redis / Celery；多实例会重复发，生产要换分布式锁</td></tr>
+        <tr><td>好友生命周期</td><td>发出的申请可撤回；真人私聊「删除」删好友关系 + 会话 + 消息</td><td>本机站内好友，不是微信好友</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:12px;color:var(--text-soft)">回归：<b>377 单测</b>（新增自动发言 / 群机器人 10 条）· 路由 <b>108/108</b> · Planner <b>36/36</b> · <code>npm run build</code> 通过。
+    真机：群预览出现自动发言 → 进群看到模板标签 → 成员弹窗加机器人（3 → 4 人）→ 开启自动发言 → 15 秒后台线程按模板发出下一条；好友申请「撤回」和私聊删除也已验证。</p>
+  </section>
+  <section id="s43">
+    <div class="sec-head">
+      <div class="sec-num">43</div>
+      <div>
+        <h2>学生专属智能体：错题 / 学情 / 规划 / 自测（2026-11-24）</h2>
+        <p>学生和教师共用 <code>/agent</code> 外壳与主 Agent 机制，但登录角色是 <code>STUDENT</code> 时切成「学习智能体」：
+        独立规则、独立子 Agent、独立工具白名单。学生可以总结错题、看薄弱章节、按错题做学习规划，或从课程题库给自己出一套自测题。
+        全部只读，自测卷不写考试表。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">学生能用什么</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>student-diagnosis</code>：课程 / 学情报告 / 错题 / 练习记录 / 作业 / 考试 / 题库，共 8 个只读工具</div></li>
+          <li><span class="dot">2</span><div><code>student-practice</code>：从已发布题库抽客观题，生成个人临时自测卷（默认 5 题，最多 20 题）</div></li>
+          <li><span class="dot">3</span><div>「根据我的错题做复习计划」先查真实学情，再给带依据的建议，不空泛鼓励</div></li>
+          <li><span class="dot">4</span><div>回复末尾带 <code>/courseware</code> 核对入口，点进去自己看记录</div></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">怎么和老师隔离</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div><code>route(message, role=STUDENT)</code> 只走学生规则，教师规则一条都不进</div></li>
+          <li><span class="dot">2</span><div><code>_role(token)</code> 从 JWT 读角色，注入 run / resume / confirm 与 Planner context</div></li>
+          <li><span class="dot">3</span><div>学生工具只允许 <code>STUDENT</code>；教师 token 调学生 Agent 在子 Agent 层就被 403</div></li>
+          <li><span class="dot">4</span><div>学生课程只解析「我加入的课程」，不会拿到会被 VTR 403 的学校课程 id</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <table style="margin-top:14px">
+      <thead><tr><th>能力</th><th>实现</th><th>诚实边界</th></tr></thead>
+      <tbody>
+        <tr><td>学习报告</td><td><code>GET /api/learning-resources/study-report/me</code>：覆盖 / 正确率 / 章节统计 / 薄弱章节 / 最近错题 / 建议</td><td>只统计客观题自动判分；主观题单列「等待教师批改」，不计入正确率</td></tr>
+        <tr><td>错题总结</td><td>复用 <code>mistakes/me</code>，按题目去重，展示我的答案 / 正确答案 / 解析</td><td>只含练习、章节测验、作业客观题；不代替教师讲题</td></tr>
+        <tr><td>题库自测</td><td><code>GET /api/learning-resources/practice-paper/me</code> 抽已发布客观题，<code>focus=weak</code> 优先错题</td><td><b>临时练习卷</b>：不落库、不返回答案 / 解析、不写考试表、不生成正式考试</td></tr>
+        <tr><td>学习规划</td><td>基于真实学情给复习建议（薄弱章节 / 未练题量 / 错题）</td><td>建议不是自动排课，也不会替学生建任务</td></tr>
+        <tr><td>前端外壳</td><td><code>AgentView.vue</code> 按角色切标题 / 徽标 / 欢迎语 / 快捷问题；学生隐藏运行统计和附件</td><td>菜单与外壳和老师同一套，不做两套页面</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:12px;color:var(--text-soft)">回归：<b>393 单测</b>（新增学生 Agent 16 条）· 路由 <b>108/108</b> · Planner <b>36/36</b> · <code>npm run build</code> 通过。
+    真机（赵五五）：菜单出现「智能体」→ 学习智能体欢迎语 + 7 个学生快捷问题、无运行统计 / 附件 → 「总结我最近的错题」返回真实数据 → 回复里的「教学中心」跳到 <code>/courseware</code>。
+    同时修掉两个冒烟 bug：自测卷解析出课程后没写回 <code>courseId</code>；教师 help 分支丢 <code>reply</code> 导致 <code>tool=None</code> 崩溃。</p>
+  </section>
+  <section id="s44">
+    <div class="sec-head">
+      <div class="sec-num">44</div>
+      <div>
+        <h2>接入真实大模型：Agnes <code>agnes-2.5-flash</code>（2026-11-24）</h2>
+        <p>先测智谱 4.7 Flash：四种入口都是 <code>401 / code 1000 身份验证失败</code>，Key 不可用，没有写进代码。
+        再测 Agnes：普通对话、流式、工具调用都通，于是接到两条真实链路 —— 智能体的自由问答、课程页 AI 助教。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">两个入口，分工不同</h3>
+        <table>
+          <thead><tr><th>入口</th><th>模型负责</th><th>不可用时</th></tr></thead>
+          <tbody>
+            <tr><td><code>/agent</code></td><td>只在规则没命中时回答自由问题</td><td>退回帮助文案 + <code>note</code>（已在 §45 删除）</td></tr>
+            <tr><td><code>/api/ai/chat</code></td><td>概念讲解 / 解题 / 课程文档问答 / 教研 Agent</td><td>503 + 原因，不假装回答</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <h3 style="margin-top:0">为什么不会变成“模型编数据”</h3>
+        <ul class="checklist">
+          <li><span class="dot">1</span><div>命中工具（课程 / 名单 / 成绩 / 作业）时模型不参与，回复仍由工具结果拼</div></li>
+          <li><span class="dot">2</span><div>模型只在 <code>kind=help</code> 时介入（§45 起「你能做什么」也交给模型）</div></li>
+          <li><span class="dot">3</span><div>回复下方如实标注「由 agnes-2.5-flash 生成」或「规则/模板回复」（§45 起再加「模型不可用」一档）</div></li>
+          <li><span class="dot">4</span><div>Agnes 不支持 <code>$web_search</code>：实时问题直接说「当前模型不支持联网搜索」</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <table style="margin-top:14px">
+      <thead><tr><th>改动</th><th>位置</th><th>诚实边界</th></tr></thead>
+      <tbody>
+        <tr><td>自由问答客户端</td><td><code>app/llm.py</code>：OpenAI 兼容，<code>AGENT_MODEL_*</code> 三个变量缺一不可；429 退避 2 次</td><td>不配置 = 零网络、纯规则；<code>reasoning_content</code> 不外发</td></tr>
+        <tr><td>真流式</td><td><code>respond_node</code> 直接消费 <code>delta.content</code> 逐块 <code>emit("token")</code></td><td>半截失败会写「回答中断」，不假装完整</td></tr>
+        <tr><td>服务商降级</td><td><code>KimiAiService</code>：非 Moonshot 端点不发 <code>thinking</code> / <code>reasoning_effort</code> / <code>$web_search</code>，后备模型清空；顺手修掉「二叉搜索树」被当成实时问题的联网误判</td><td>Agnes 的 reasoning 计入 <code>max_tokens</code>，正文额度按 2 倍预留</td></tr>
+        <tr><td>配置与启动</td><td><code>config/ai.env</code>（gitignore）+ <code>start-local-macos.sh</code></td><td>Key 不进仓库、不写前端、不打印</td></tr>
+        <tr><td>用量</td><td><code>done.answer</code> + <code>usage.provider/model</code> 记真实调用方</td><td>token 数仍是 <code>estimate:char</code> 字符估算，不是 Agnes 账单</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:12px;color:var(--text-soft)">回归：<b>404 单测</b>（新增 <code>test_llm_answer.py</code> 11 条，§45 起为 408 / 15 条）· 后端 <code>KimiAiServiceRegressionTest</code> <b>32/32</b> · 路由 <b>108/108</b> · Planner <b>36/36</b> · <code>npm run build</code> 通过。
+    实测：后端 <code>/api/ai/chat</code> 问「什么是时间复杂度」→ 200、<code>model=agnes-2.5-flash</code>、约 9.5 秒；
+    课程 RAG 问「这门课资料讲了什么」→ <code>retrievalMode=NONE</code>，回答「文档未涉及。」；
+    「什么是二叉搜索树」「DFS 和 BFS 的区别」→ 修掉联网误判后走 <code>DIRECT</code>；「今天的科技新闻」→ 仍判 <code>WEB_SEARCH</code> 并如实 503；
+    真机 <code>/agent</code> 问「进程和线程的区别」→ 模型流式回答 + 「由 agnes-2.5-flash 生成 · 约 846 tokens（估算）」；再问「现在有哪些课程」→ 工具返回 3 门课 + 「规则/模板回复」。</p>
+  </section>
+
+  <section id="s45">
+    <div class="sec-head">
+      <div class="sec-num">45</div>
+      <div>
+        <h2>删掉规则/模板回复兜底：不可用就直说（2026-11-25）</h2>
+        <p>上一节的做法是「模型挂了就退回帮助文案」。这一轮把它整个删掉：自由问答只有模型一条路，
+        模型不可用就明确说不可用，不再拿模板冒充回答。工具结果、反问、演示页面都保持不变。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">现在的三种回复来源</h3>
+        <table>
+          <thead><tr><th><code>answer.mode</code></th><th>谁写的</th><th>页面标注</th></tr></thead>
+          <tbody>
+            <tr><td><code>model</code></td><td>Agnes 真流式生成</td><td>由 agnes-2.5-flash 生成</td></tr>
+            <tr><td><code>unavailable</code></td><td>只说明「模型暂时不可用」+ 一条工具指令</td><td>模型不可用</td></tr>
+            <tr><td><code>rules</code></td><td>工具结果 / 确认卡 / 路由反问</td><td>工具/模板回复</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <h3 style="margin-top:0">删了什么，留了什么</h3>
+        <ul class="checklist">
+          <li><span class="dot">−</span><div>删：<code>respond_node</code> 退回 <code>route["reply"]</code>、<code>_CAPABILITY_MARKERS</code>、「能力问题不调模型」</div></li>
+          <li><span class="dot">−</span><div>删：模型不可用时发「这条回复用的是规则说明」的 <code>note</code></div></li>
+          <li><span class="dot">+</span><div>留：工具结果、写操作确认卡、<code>clarify</code> 反问（缺参数不是兜底）</div></li>
+          <li><span class="dot">+</span><div>留：群聊「自动发言（模板）」——它本来就标注不接模型</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <table style="margin-top:14px">
+      <thead><tr><th>改动</th><th>位置</th><th>诚实边界</th></tr></thead>
+      <tbody>
+        <tr><td>模型不可用回复</td><td><code>_model_unavailable_reply()</code>：原因 + 一条真能用的工具指令（教师 / 学生示例不同）</td><td>不背帮助文案；<code>usage.provider="none"</code>，不记到模型头上</td></tr>
+        <tr><td>能力咨询</td><td><code>router.is_capability_question()</code>：命中直接 <code>help</code>，不再被第二段模板猜成「你是想生成…」</td><td>带「建 / 布置 / 批改」等动作词的不算能力咨询</td></tr>
+        <tr><td>边界进 prompt</td><td>教师端系统提示词追加 <code>UNSUPPORTED_INTENTS</code> 的「明确还没接的能力」</td><td>模型只复述真实边界，不编造已开通</td></tr>
+        <tr><td><code>/health</code></td><td><code>answerMode</code>：<code>model+tools</code> / <code>unavailable</code>；没配模型 <code>model=none</code></td><td>不再把「没模型」说成 <code>rules</code></td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:12px;color:var(--text-soft)">回归：<b>408 单测</b>（<code>test_llm_answer.py</code> 15 条）· 路由 <b>108/108</b> · Planner <b>36/36</b> · <code>npm run build</code> 通过。
+    真机：教师 / 学生各测「模型可用 → 正常回答」「去掉 Key → 只说明不可用」「工具指令 → 结果不变」；
+    页面三档标注均已核对。顺手修了 <code>test_p7_gateway.py</code> 固定 <code>task_id</code> 撞持久化 SQLite 的测试隔离问题。</p>
+  </section>
+
+  <section id="s46">
+    <div class="sec-head">
+      <div class="sec-num">46</div>
+      <div>
+        <h2>考试能建能组卷能发布，作业能改能删（2026-11-29）</h2>
+        <p>§45 之前列的三处「还没接」这一轮补掉两处：<b>考试写操作</b>（建草稿 / 组卷 / 发布）和
+        <b>作业改删</b>。顺带确认后端已经接上 Agnes，不用改代码。通知仍然只读 —— 后端只允许 ADMIN 发通知，教师账号 403。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">考试：三个新工具</h3>
+        <table>
+          <thead><tr><th>工具</th><th>风险</th><th>做什么</th></tr></thead>
+          <tbody>
+            <tr><td><code>exam.questions</code></td><td>R0</td><td>组卷前查该课题库；只有 <code>PUBLISHED</code> 的题能进考试</td></tr>
+            <tr><td><code>exam.create</code></td><td>R2</td><td>建草稿（<code>DRAFT</code>），<code>questionIds</code> 组卷，不通知学生</td></tr>
+            <tr><td><code>exam.publish</code></td><td>R2</td><td>发布草稿；后端逐题校验并给学生发站内通知</td></tr>
+          </tbody>
+        </table>
+        <p style="color:var(--text-soft);margin-top:10px">组卷只认用户点名的序号（「第 1、2、3 题」/「前 2 道」），
+        执行前按已发布题目 id 升序对回真实 id；对不上就拦下并说明，<b>不猜题</b>。没点名题目就只建空草稿。</p>
+      </div>
+      <div>
+        <h3 style="margin-top:0">作业：改和删</h3>
+        <ul class="checklist">
+          <li><span class="dot">+</span><div><code>assignment.update</code>（R2）：部分更新，只改被点名的字段，例如只发 <code>deadline</code></div></li>
+          <li><span class="dot">+</span><div><code>assignment.delete</code>（R3）：两次确认 + 输入作业标题，名字对不上直接取消</div></li>
+          <li><span class="dot">!</span><div>修掉一个真 bug：回滚内部工具原来也叫 <code>assignment.delete</code>，把路由层的 R3 工具覆盖成了 internal；改名 <code>assignment.delete_rollback</code></div></li>
+          <li><span class="dot">−</span><div>改 / 删 / 批改考试仍然没接：路由现在会明说，不再被课件删除或模板猜走</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <table style="margin-top:14px">
+      <thead><tr><th>真机验收</th><th>结果</th><th>诚实边界</th></tr></thead>
+      <tbody>
+        <tr><td>建考试草稿（2 题）→ 发布</td><td>成功，回读 <code>questionCount=2</code>，发布后学生收到通知</td><td>草稿不影响学生，发布才通知</td></tr>
+        <tr><td>空卷发布</td><td>后端拦下，回复说明原因并写明「数据没有被改动」</td><td>不假装发布成功</td></tr>
+        <tr><td>改作业截止时间</td><td><code>assignment.update</code> → 回读新时间 → 核对入口</td><td>只传被点名的字段，不整条覆盖</td></tr>
+        <tr><td>删作业（错名字 → 对名字）</td><td>错名字 <code>CANCELLED</code>；对名字删除成功 + 回读确认</td><td>软删除，发布范围一并清除</td></tr>
+        <tr><td>后端接 Agnes</td><td><code>/api/ai/chat</code> 返回 <code>model=agnes-2.5-flash</code>、<code>qualityStatus=PASS</code></td><td>无需改代码：<code>isAgnesProvider()</code> 自动降级</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:12px;color:var(--text-soft)">回归：<b>454 单测</b>（<code>test_exam_write.py</code> 35 条）· 路由 <b>108/108</b> · Planner <b>36/36</b> ·
+    <code>npm run build</code> 通过 · 后端 <code>KimiAiServiceRegressionTest</code> <b>32/32</b>。工具总数 <b>79</b>（对外 76，3 个 internal）。</p>
+  </section>
+
+  <section id="s47">
+    <div class="sec-head">
+      <div class="sec-num">47</div>
+      <div>
+        <h2>教学班写入：建 / 改名 / 加学生 / 移除 / 归档（2026-11-30）</h2>
+        <p>§46 列的「VTR 教学班仍然只能查」这一轮补掉。<b>5 个写工具</b>全部接上路由、执行、回读、确认卡、核对入口，工具总数 <b>79 → 84</b>。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">五个写工具</h3>
+        <table>
+          <thead><tr><th>工具</th><th>风险</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><code>class.create</code></td><td>R2</td><td>在某门课下建教学班</td></tr>
+            <tr><td><code>class.update</code></td><td>R2</td><td>改班名 / 年级 / 学期；body <code>className</code> 是新名字</td></tr>
+            <tr><td><code>class.add_students</code></td><td>R2</td><td>姓名列表查 id 或学号透传</td></tr>
+            <tr><td><code>class.remove_student</code></td><td>R3</td><td>两次确认 + 输入学生姓名</td></tr>
+            <tr><td><code>class.archive</code></td><td>R2</td><td>归档；学生关系保留，ACTIVE 列表里看不到</td></tr>
+          </tbody>
+        </table>
+        <p style="color:var(--text-soft);margin-top:10px">全部走 <code>class-builder</code> 子 Agent，<code>class:write</code> scope；
+        权限由 VTR 裁决（<code>TEACHER</code> 够用）。行政班 / 公告 / 活动审核 / 论坛删帖置顶审核仍为 <code>ADMIN</code> only，明说没接。</p>
+      </div>
+      <div>
+        <h3 style="margin-top:0">路由 + 回读 + 核对入口</h3>
+        <ul class="checklist">
+          <li><span class="dot">+</span><div>路由：建 / 改名 / 加学生（姓名 / 学号）/ 移出 / 归档；缺课程名 / 班名 / 学生名 → 反问</div></li>
+          <li><span class="dot">+</span><div>班级名解析：「课程 1 班」命中「课程 · 2026 级 1 班」；「N 班 · 年级 M 班」第一段精确匹配</div></li>
+          <li><span class="dot">+</span><div>姓名 → id：<code>student.list</code> 逐个查，查不到拦下不猜；学号透传不查数据库</div></li>
+          <li><span class="dot">+</span><div>写后回读：<code>class.list</code> / <code>class.students</code> 确认；失败时说明「已提交但回读没对上」</div></li>
+          <li><span class="dot">+</span><div>核对入口：<code>/courses/&lt;courseId&gt;</code> 课程工作台教学班 tab</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <table style="margin-top:14px">
+      <thead><tr><th>真机验收</th><th>结果</th></tr></thead>
+      <tbody>
+        <tr><td>建班「在《数据结构演示课》下建一个《2 班》」</td><td>成功，回读命中 id=2</td></tr>
+        <tr><td>加学生「把林一、周一鸣加进 1 班」</td><td>成功，名单确认 53/54</td></tr>
+        <tr><td>移除「把周一鸣从 1 班移出」（R3 两次确认 + 姓名）</td><td>成功，回复「账号和学习记录都还在」</td></tr>
+        <tr><td>加学生「把赵五五加进《数据结构演示课》的 2 班」</td><td>成功，命中「2 班 · 2026 级 1 班」第一段</td></tr>
+        <tr><td>归档「归档 1 班」→ ACTIVE 列表里消失 → <code>/restore</code> 恢复</td><td>成功</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:12px;color:var(--text-soft)">回归：<b>505 单测</b>（<code>test_class_write.py</code> 50 条）· 路由 <b>108/108</b> · Planner <b>36/36</b>。
+    工具总数 <b>84</b>（对外 81，3 个 internal）。</p>
+  </section>
+
+  <!-- 48 -->
+  <section id="s48">
+    <div class="sec-head">
+      <div class="sec-num">48</div>
+      <div>
+        <h2>题库写 / 教研活动 / 教研任务：三块写操作接上（2026-12-01）</h2>
+        <p>§46 里「题库只能看、教研活动和教研任务完全没接」这三块补齐：<b>15 个新工具</b>、三套路由、写后回读、确认卡、核对入口，工具总数 <b>84 → 99</b>。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">题库题目级写（4 个）</h3>
+        <table>
+          <thead><tr><th>工具</th><th>风险</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><code>question.create</code></td><td>R2</td><td>加题；题目名 / 题干 / 参考答案必填，落库即 PUBLISHED</td></tr>
+            <tr><td><code>question.update</code></td><td>R2</td><td>改题；后端全量覆盖，用旧值预填，只覆盖你改的字段</td></tr>
+            <tr><td><code>question.delete</code></td><td>R3</td><td>软删除；两次确认 + 输入题目名</td></tr>
+            <tr><td><code>question.list</code></td><td>R0</td><td>题库列表，供「第 N 题 / 题名 → id」解析</td></tr>
+          </tbody>
+        </table>
+        <p style="color:var(--text-soft);margin-top:10px">审核 / 发布 / 归档是 <code>ADMIN</code> only，明说没接；
+        文档解析入库是 multipart 上传，工具走不了，也明说没接。</p>
+      </div>
+      <div>
+        <h3 style="margin-top:0">教研活动（6 个）+ 教研任务（5 个）</h3>
+        <table>
+          <thead><tr><th>工具</th><th>风险</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><code>activity.create</code></td><td>R2</td><td>标题 / 内容 / 类型 / 时间必填；时间支持「明天下午3点」</td></tr>
+            <tr><td><code>activity.update</code></td><td>R2</td><td>只改明说的字段，类型只在说「类型」时才动</td></tr>
+            <tr><td><code>activity.cancel</code></td><td>R3</td><td>两次确认 + 输入活动标题</td></tr>
+            <tr><td><code>activity.archive</code> / <code>list</code> / <code>detail</code></td><td>R2 / R0 / R0</td><td>归档、列表、详情</td></tr>
+            <tr><td><code>research.create</code></td><td>R2</td><td>标题 / 描述 / 类型必填（后端 <code>@NotBlank</code>）</td></tr>
+            <tr><td><code>research.claim</code> / <code>submit</code></td><td>R2</td><td>认领、提交成果</td></tr>
+            <tr><td><code>research.archive</code></td><td>R3</td><td>两次确认 + 输入任务名</td></tr>
+            <tr><td><code>research.list</code></td><td>R0</td><td>列表，供「任务名 → id」解析</td></tr>
+          </tbody>
+        </table>
+        <p style="color:var(--text-soft);margin-top:10px">活动置顶 / 审核、教研任务审核提交都是 <code>ADMIN</code> 或课程组负责人专属，明说没接。</p>
+      </div>
+    </div>
+
+    <h3>这一轮修掉的三个真 bug</h3>
+    <ul class="checklist">
+      <li><span class="dot">!</span><div><b>R3 第一次确认后会伪造成功</b>：<code>execute</code> 无条件连 <code>respond</code>，第二次确认卡发完又追加「已删除…」，实际什么都没执行。加 <code>_after_execute</code> 条件边，<code>WAITING_CONFIRM</code> 直接 END，并补回归用例。</div></li>
+      <li><span class="dot">!</span><div><b>删题的二次确认名退化</b>：确认卡不显示题目名，R3 要输入的名字变成「第 4 题」。现在解析出的题名会写回 <code>questionTitle</code>。</div></li>
+      <li><span class="dot">!</span><div><b>缺字段提示是英文 key</b>：原来回「还缺这些信息：referenceAnswer」，现在是「参考答案 / 活动内容 / 活动时间 / 任务描述」。</div></li>
+    </ul>
+
+    <table style="margin-top:14px">
+      <thead><tr><th>真机验收（teacher 账号，2026-12-01）</th><th>结果</th></tr></thead>
+      <tbody>
+        <tr><td>题库列表 → 课程 10 三道题</td><td>成功</td></tr>
+        <tr><td>加判断题（题干 + 参考答案）</td><td>确认卡 → id=4，PUBLISHED，回读命中</td></tr>
+        <tr><td>改第 4 题（题干 + 答案）</td><td>成功；题型 JUDGMENT、难度 3 保留（没被清空）</td></tr>
+        <tr><td>删第 4 题（R3 两次确认 + 输入题目名）</td><td>成功，题库里看不到它了</td></tr>
+        <tr><td>建教研活动（标题 / 类型 / 时间 / 地点 / 内容）</td><td>确认卡 → id=1，APPROVED，字段都对</td></tr>
+        <tr><td>改地点 → 取消活动（R3）</td><td>成功，状态 CANCELLED</td></tr>
+        <tr><td>建教研任务 → 认领 → 提交成果 → 归档（R3）</td><td>全部成功，回读命中，归档后 ARCHIVED</td></tr>
+        <tr><td>归档一个已取消的活动</td><td>后端拒「活动必须处于待归档状态」，回复补「要停活动请说取消」，数据没动</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:12px;color:var(--text-soft)">回归：<b>644 单测</b>（<code>test_question_write.py</code> 45 · <code>test_activity_write.py</code> 49 · <code>test_research_task_write.py</code> 44）· 路由 <b>108/108</b> · Planner <b>36/36</b>。
+    工具总数 <b>99</b>（对外 96，3 个 internal）。任务卡 5（论坛 + 课程资源上传）与任务卡 6（Java 侧）随后完成，见 <a href="#s49">§49</a>。</p>
+  </section>
+
+  <section id="s49">
+    <div class="sec-head">
+      <div class="sec-num">49</div>
+      <div>
+        <h2>论坛 + 课程资源打通：4 个工具、6 个真 bug（2026-12-02）</h2>
+        <p>任务卡 5 / 6 的工具声明和 Java 改动先在，但<b>链路不通</b>：列表读不出来、发帖永远说「需要审核」、上传必然 400。这一轮逐行核对 + 真机跑通，修掉 6 个真 bug，工具 <b>99 → 103</b>，单测 <b>644 → 708</b>。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">论坛（2 个工具 + 2 条只读路由）</h3>
+        <table>
+          <thead><tr><th>工具</th><th>风险</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><code>forum.create_post</code></td><td>R2</td><td>标题 / 正文必填；后端过内容风控，返回新帖 id</td></tr>
+            <tr><td><code>forum.list_posts</code></td><td>R0</td><td>列表 / 关键词过滤；Spring <code>Page</code>，列表在 <code>data.content[]</code></td></tr>
+          </tbody>
+        </table>
+        <p style="color:var(--text-soft);margin-top:10px">发帖后<b>必须回读</b>拿真实 <code>auditStatus</code>：<code>APPROVED</code> 说已发布、<code>PENDING</code> 说待审核、<code>REJECTED</code> 说被拦下、回读没命中说「状态未知，请去论坛核对」；同名帖 &gt;1 条会提示。审核 / 置顶 / 删帖不接。</p>
+      </div>
+      <div>
+        <h3 style="margin-top:0">课程资源（2 个工具）</h3>
+        <table>
+          <thead><tr><th>工具</th><th>风险</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><code>ai-resource.upload</code></td><td>R2</td><td>multipart；抽文本 → 切块 → 进 RAG；<code>PENDING_REVIEW</code></td></tr>
+            <tr><td><code>ai-resource.list</code></td><td>R0</td><td>按课程查文档 + 审核态 + 切块数</td></tr>
+          </tbody>
+        </table>
+        <p style="color:var(--text-soft);margin-top:10px">课程三级解析：点名 → 会话记忆 → 反问；上传按文件名从对话附件挑，多附件反问传哪个。审核 / 重建索引不接。</p>
+      </div>
+    </div>
+
+    <h3>修掉的 6 个真 bug</h3>
+    <ul class="checklist">
+      <li><span class="dot">!</span><div><b>论坛列表永远空</b>：<code>_items()</code> 不认 Spring <code>Page</code> 的 <code>content</code> 键 → 加进 key 列表。</div></li>
+      <li><span class="dot">!</span><div><b>发帖永远说「需要审核」</b>：<code>createPost</code> 只回 id；新增 <code>_verify_forum_post()</code> 回读 + 四态文案。</div></li>
+      <li><span class="dot">!</span><div><b>课程资源上传必然 400</b>：multipart 只发 <code>files</code>，<code>courseId</code> / <code>title</code> 这些 <code>@RequestParam</code> 没发；改成把 body 作为表单字段一起发。</div></li>
+      <li><span class="dot">!</span><div><b>上传缺 courseId / 附件</b>：<code>_prepare_action</code> 补课程解析 + 附件挑选 + 缺附件明说。</div></li>
+      <li><span class="dot">!</span><div><b>带附件说「课程资源」被当课件</b>：附件规则让路给 ai-resource；课程名不再认成文件名。</div></li>
+      <li><span class="dot">!</span><div><b>Planner 评测时间炸弹</b>：语料写死 2026-12-01；评测用固定时钟，示例时间改成「下周五 23:59」。</div></li>
+    </ul>
+
+    <table style="margin-top:14px">
+      <thead><tr><th>真机验收（teacher 账号，2026-12-02）</th><th>结果</th></tr></thead>
+      <tbody>
+        <tr><td>论坛列表</td><td>3 条（<code>data.content[]</code> 生效），都显示「已发布」+ 时间</td></tr>
+        <tr><td>发帖《第三次教研复盘》</td><td>确认卡 → id=4 → 回读 APPROVED → 「已在论坛发布」+ 核对入口 <code>/forum</code></td></tr>
+        <tr><td>课程资源列表</td><td>3 份（已就绪），带审核态与切块数</td></tr>
+        <tr><td>带附件上传《第四次教研复盘.txt》</td><td>courseId=10、抽 50 字、1 块、PENDING_REVIEW → 「审核通过前学生检索不到」</td></tr>
+        <tr><td>不带附件直接上传</td><td>明说「先在对话框里选附件」，数据未动</td></tr>
+        <tr><td>「看看这门课的课程资源」</td><td>沿用会话最近课程，列出 4 份（含刚上传的待审核文档）</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:12px;color:var(--text-soft)">回归：<b>708 单测</b>（<code>test_forum_write.py</code> 36 · <code>test_ai_resource_write.py</code> 24 · 附件路由 4）· 路由 <b>108/108</b> · Planner <b>40/40</b> · <code>validate_configs().ok=true</code>（9 Agent）。
+    工具总数 <b>103</b>（对外 100，3 个 internal）。</p>
+    <h3>同时修正文档</h3>
+    <p><code>docs/权限矩阵.md</code> 初版有多处端点与真实 Controller 不符，已逐方法 grep 后重写：题库前缀、活动 cancel / archive、教研任务 update / submit、论坛审核 / 置顶 / 删帖、课程资源 review / reindex、课程归档都按代码改正；并补了 <code>JwtConfig</code> 的全局 <code>anyRequest().authenticated()</code> 说明（方法上没写 <code>@PreAuthorize</code> 不等于匿名可读）。</p>
+  </section>
+
+  <section id="s50">
+    <div class="sec-head">
+      <div class="sec-num">50</div>
+      <div>
+        <h2>教学域写能力全套：37 个工具、3 个 Java 端点、真机验证（2026-12-02）</h2>
+        <p>§49 列出的「还没接」清单——论坛审核 / 置顶 / 删帖 / 评论 / 点赞、课程资源审核 / 重建索引、通知全套写操作、题库文档解析入库、主观题批阅、学生提交作业 / 考试、批量给分、催交、改删考试、章节测验——这一轮<b>全部接通</b>。工具 <b>103 → 140</b>，单测 <b>708 → 754</b>。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">新增工具（37 个）</h3>
+        <table>
+          <thead><tr><th>域</th><th>工具</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td>论坛管理</td><td><code>forum.audit</code> / <code>forum.pin</code> / <code>forum.cancel_pin</code></td><td>审核 / 置顶 / 取消置顶（admin-builder，R2）</td></tr>
+            <tr><td>论坛互动</td><td><code>forum.comment</code> / <code>forum.like</code> / <code>forum.delete_post</code> / <code>forum.delete_comment</code></td><td>评论 / 点赞 / 删帖 / 删评论</td></tr>
+            <tr><td>通知写</td><td><code>notice.create</code> / <code>update</code> / <code>delete</code> / <code>publish</code> / <code>withdraw</code> / <code>pin</code></td><td>公告全套（admin-builder）</td></tr>
+            <tr><td>课程资源</td><td><code>ai-resource.review</code> / <code>ai-resource.reindex</code></td><td>审核 / 重建 RAG 索引（R2）</td></tr>
+            <tr><td>章节测验</td><td><code>quiz.*</code>（8 个）</td><td>创建 / 改 / 发布 / 归档 / 删 / 详情 / 主观题批阅</td></tr>
+            <tr><td>题库</td><td><code>question.parse_document</code> / <code>import_document</code> / <code>review_pending</code> / <code>review_attempt</code></td><td>文档解析入库 + 主观题批阅</td></tr>
+            <tr><td>作业</td><td><code>assignment.batch_review</code> / <code>assignment.remind</code></td><td>批量给分 / 催交（后端 2 个新端点）</td></tr>
+            <tr><td>学生</td><td><code>student.submit_assignment</code> / <code>exam_start</code> / <code>exam_submit</code></td><td>学生提交作业 / 考试（两步）</td></tr>
+            <tr><td>考试</td><td><code>exam.update</code> / <code>exam.delete</code></td><td>改 / 删考试（PUT 整条覆盖）</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <h3 style="margin-top:0">Java 后端 3 个新端点</h3>
+        <table>
+          <thead><tr><th>端点</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><code>POST /api/submissions/batch-review</code></td><td>批量给分：<code>{submissionIds, score, comment}</code></td></tr>
+            <tr><td><code>POST /api/assignments/{id}/remind</code></td><td>催交：按发布范围算应提交学生，排除已交</td></tr>
+            <tr><td><code>POST /api/learning-resources/questions/import-document</code></td><td>题库文档解析入库，状态 PUBLISHED</td></tr>
+          </tbody>
+        </table>
+        <p style="color:var(--text-soft);margin-top:10px">真机验证（Ego 浏览器）：批量给分 ✅ · 催交 ✅ · 论坛点赞 ✅ · 论坛评论 ✅ · 通知 403 诚实拦截 ✅ · 课程资源审核 PENDING→READY ✅ · 测验创建 ✅ · 测验发布（无题目拒绝）✅</p>
+      </div>
+    </div>
+
+    <h3>路由 bug 修复（真机发现）</h3>
+    <table>
+      <thead><tr><th>bug</th><th>修法</th></tr></thead>
+      <tbody>
+        <tr><td><code>quiz.publish</code> 不带课程名 → <code>courseName=None</code> 透传后端</td><td><code>_resolve_course</code> 加空名前置 clarify</td></tr>
+        <tr><td>小节名「题库导入验证」触发题库文档路由 + 被当成测验标题</td><td>加「小节 / 章节」排除；<code>_quiz_title</code> 优先取末尾书名号</td></tr>
+        <tr><td><code>sectionTitle</code> 提取 regex 太宽</td><td>改为优先取 <code>《X》小节</code> 形状</td></tr>
+      </tbody>
+    </table>
+
+    <p style="margin-top:12px;color:var(--text-soft)">回归：<b>754 单测</b> · 路由 <b>108/108</b> · Planner <b>40/40</b> · <code>validate_configs().ok=true</code>（10 Agent）。
+    工具总数 <b>140</b>（对外 139，1 个 internal）。</p>
+    <h3>诚实边界</h3>
+    <p>论坛审核 / 置顶 / 通知写 → 代码已全接，但需 <b>ADMIN / SUPER_ADMIN</b> 账号真机通过；教师账号被 <code>tool_policy</code> 拦截（403 诚实提示），已验证。重建 RAG 索引依赖 Embedding 服务；未配置时后端 400，回复如实说明。考试 / 测验 <code>PUT</code> 只允许 DRAFT；<code>DELETE</code> 还要求无作答记录。</p>
+  </section>
+
+  <section id="s51">
+    <div class="sec-head">
+      <div class="sec-num">51</div>
+      <div>
+        <h2>两段式路由（模型兜底）+ 教师画像 / 定时报告（2026-12-02）</h2>
+        <p>对应最初 §52.4 剩余 4 项中的第 9 条（教师画像 / 定时报告 / 成本面板）与第 16 条（两段式路由）。规则继续做第一段，规则 miss 才让模型做意图分类；教师画像从审计表聚合，定时任务按周期生成报告。默认仍是 <code>rule</code>，行为不变。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">两段式路由（<code>PLANNER_MODE=hybrid</code>）</h3>
+        <table>
+          <thead><tr><th>情况</th><th>行为</th></tr></thead>
+          <tbody>
+            <tr><td>规则命中 action / clarify</td><td>直接用，<b>不调模型</b>（保证 108/108 回归）</td></tr>
+            <tr><td>规则 miss（<code>kind=help</code>）</td><td>调 <code>ModelPlanner</code> 做「意图 → 工具 + 参数名」分类</td></tr>
+            <tr><td>模型给出 action / clarify</td><td>采纳，<code>reason</code> 补「两段式路由·第二段模型分类」</td></tr>
+            <tr><td>模型未配置 / 超时 / 拿不准</td><td>保留规则 help，<b>不编造动作</b></td></tr>
+          </tbody>
+        </table>
+        <p style="color:var(--text-soft);margin-top:10px">模型只负责选工具和填口语字段名，参数仍要过 <code>_prepare_action</code> 的「先查后做」，不允许模型直接编 id。默认 <code>PLANNER_MODE=rule</code>，行为与现状完全一致。</p>
+      </div>
+      <div>
+        <h3 style="margin-top:0">教师画像 / 报告</h3>
+        <table>
+          <thead><tr><th>层</th><th>内容</th></tr></thead>
+          <tbody>
+            <tr><td>数据源</td><td><code>tool_call</code> 审计表（逐工具记录）</td></tr>
+            <tr><td>画像</td><td><code>store.teacher_profile()</code>：运行数 / 调用数 / 成功失败 / 活跃天数 / 写操作 / 确认通过率 / 常用域 / 高频工具 / 风险分布</td></tr>
+            <tr><td>报告</td><td><code>app/usage/profile.py</code>：渲染 Markdown，标注 token 为字符估算</td></tr>
+            <tr><td>定时</td><td><code>app/usage/report_scheduler.py</code>：后台线程，默认 24 小时一轮，<code>AGENT_REPORT_ENABLED=0</code> 可关</td></tr>
+            <tr><td>端点</td><td><code>GET /api/agent/profile</code> · <code>POST /api/agent/profile/report</code> · <code>GET /api/agent/profile/reports</code></td></tr>
+            <tr><td>前端</td><td><code>/agent</code> 页「使用画像」按钮 + 弹窗</td></tr>
+          </tbody>
+        </table>
+        <p style="color:var(--text-soft);margin-top:10px">成本面板此前已有（<code>/api/agent/stats</code> + 前端「运行统计」），本轮只补「按人聚合的画像 / 报告」，不重复造。</p>
+      </div>
+    </div>
+
+    <p style="margin-top:12px;color:var(--text-soft)">回归：<b>769 单测</b>（本轮 11 条 + 并行任务卡 7 的 4 条）· 路由 <b>108/108</b> · Planner <b>40/40</b> · 前端 <code>npm run build</code> 通过。本地 8100 实测三个新端点（合成 JWT，空数据如实返回「近 7 天没有工具调用记录」）。</p>
+    <h3>诚实边界</h3>
+    <p><code>PLANNER_MODE=hybrid</code> 需要配置 <code>PLANNER_BASE_URL</code> / <code>PLANNER_MODEL</code>；未配置时模型段直接回退，保留规则 help。教师画像只做观测 / 提示，不自动执行任何写操作。定时报告首次延迟 60 秒，服务重启后重新计时，不补跑历史；token 是字符估算，不是供应商账单。</p>
+  </section>
+
+  <section id="s52">
+    <div class="sec-head">
+      <div class="sec-num">52</div>
+      <div>
+        <h2>确认卡影响面 + 全局主智能体入口（2026-12-02）</h2>
+        <p>对应最初 §52.4 剩余 4 项里的第 7 条（写操作影响面预览）与第 8 条（任意页面唤起主智能体）。两张任务卡由并行 Agent 各写一版，本轮合并收口，并修掉合并带出来的两个真 bug。</p>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div>
+        <h3 style="margin-top:0">影响面预览（任务卡 7）</h3>
+        <table>
+          <thead><tr><th>层</th><th>内容</th></tr></thead>
+          <tbody>
+            <tr><td>计算</td><td><code>_prepare_action</code> 解析真实 id 后，把只读探测到的数量写进 <code>args["_impact"]</code></td></tr>
+            <tr><td>覆盖</td><td>批量给分 / 催交 / 发布章节测验 / 删帖 / 删公告 / 删考试 / 移出学生</td></tr>
+            <tr><td>传递</td><td><code>confirm_node</code> → <code>interrupt</code> 的 <code>action.impact</code> 与 <code>actions[].impact</code></td></tr>
+            <tr><td>隔离</td><td><code>_public_args</code> 过滤下划线参数；<code>call_tool</code> 只按 <code>spec</code> 发字段，不漏给后端</td></tr>
+            <tr><td>前端</td><td><code>/agent</code> 确认卡 <code>.impact-tip</code> + 全局 Dock <code>.agent-dock-impact</code></td></tr>
+          </tbody>
+        </table>
+        <p style="color:var(--text-soft);margin-top:10px">示例文案：「将影响 2 条提交，每条都会通知学生」「应交 N 人，已交 M 人，剩余 N-M 人尚未提交」「有 N 人已作答，删除后无法恢复」。</p>
+      </div>
+      <div>
+        <h3 style="margin-top:0">全局主智能体入口（任务卡 8）</h3>
+        <table>
+          <thead><tr><th>项</th><th>内容</th></tr></thead>
+          <tbody>
+            <tr><td>组件</td><td><code>AgentFloatingAssistant.vue</code>，左下角，独立 <code>sessionId</code></td></tr>
+            <tr><td>链路</td><td>直连 8100 的 <code>/api/agent/run/stream</code> + <code>/api/agent/confirm/stream</code>（走 <code>/agent-api</code> 代理）</td></tr>
+            <tr><td>能力</td><td>卡片渲染对齐 <code>/agent</code>：plan / tool / confirm / dag / dispatch / compensation / error；可确认 + 全屏工作台</td></tr>
+            <tr><td>挂载</td><td><code>AppLayout</code>，排除 <code>/agent</code>、<code>/workbench</code></td></tr>
+            <tr><td>边界</td><td>右下角课程 AI 助教（<code>/ai/*</code>）保持原样，两条链路不混用</td></tr>
+          </tbody>
+        </table>
+        <p style="color:var(--text-soft);margin-top:10px">未接：全屏工作台暂无历史会话列表（agent-service 对话历史接口不在本任务范围）。</p>
+      </div>
+    </div>
+
+    <h3>合并时修掉的两个真 bug</h3>
+    <table>
+      <thead><tr><th>bug</th><th>原因</th><th>修法</th></tr></thead>
+      <tbody>
+        <tr><td><code>AgentView.vue</code> 影响面渲染失败</td><td>Vue 3 里 <code>v-if</code> 先于 <code>v-for</code>，<code>act</code> 不在作用域</td><td><code>&lt;template v-for&gt;</code> + 内层 <code>v-if</code></td></tr>
+        <tr><td>R3 第二次确认卡住</td><td>后端已返回 <code>stage=SECOND</code> + <code>require_name</code>，前端只发第一次 payload</td><td><code>/agent</code> 与 Dock 补名称输入框 + <code>{stage:'SECOND', confirmName}</code></td></tr>
+      </tbody>
+    </table>
+
+    <p style="margin-top:12px;color:var(--text-soft)">回归：<b>776 单测</b>（新增 <code>test_confirm_impact.py</code> 4 条 + 论坛写 7 条）· 路由 <b>108/108</b> · 前端 <code>npm run build</code> 通过。真机端到端已在导航栏「智能体」<code>/agent</code> 页跑通（发帖 → 确认 → 回读；删帖 → 影响面 → 两次确认 → 名称校验 → 回读 404），详见 §53。</p>
+  </section>
+
+  <section id="s53">
+    <div class="sec-head">
+      <div class="sec-num">53</div>
+      <div>
+        <h2>/agent 真机端到端验收（2026-12-02）</h2>
+        <p>入口按导航栏「智能体」<code>/agent</code> 计，不用左下角悬浮 Dock。8080 + 8100 + 3000 三服务同时在线，教师账号真机操作，不 mock。</p>
+      </div>
+    </div>
+
+    <h3>跑通的链路</h3>
+    <table>
+      <thead><tr><th>场景</th><th>观测</th><th>结论</th></tr></thead>
+      <tbody>
+        <tr><td>论坛发帖</td><td>确认卡 → 确认 → 「已回读校验：数据确实写进去了」+ 核对入口</td><td>✅</td></tr>
+        <tr><td>论坛删帖</td><td>R3 影响面「将删除 1 条帖子」→ 第一次确认 → 名称输入框 → 空提交提示 → 正确名称 → 删除 → 回读 404</td><td>✅</td></tr>
+        <tr><td>名称不匹配</td><td>输入无关名字 → 「对不上，没有执行」并取消</td><td>✅</td></tr>
+        <tr><td>失败诚实提示</td><td>空卷发布章节测验 → 「请先组卷，至少选择一道题目。数据没有被改动。」</td><td>✅</td></tr>
+        <tr><td>只读任务图</td><td>「把《操作系统原理》的详情、章节、课件一起看」→ 4 节点（3 并发读 + 1 汇总）92 ms 完成，节点状态 / 耗时都渲染</td><td>✅</td></tr>
+      </tbody>
+    </table>
+
+    <h3>本轮修掉的三个真 bug</h3>
+    <table>
+      <thead><tr><th>bug</th><th>原因</th><th>修法</th></tr></thead>
+      <tbody>
+        <tr><td>Dock 卡片完全不渲染</td><td><code>&lt;component :is&gt;</code> 收到的是 VNode 数组，不是组件</td><td>函数式组件 <code>AgentCards</code> 渲染 <code>cardNodes()</code></td></tr>
+        <tr><td>发帖被误判成删帖</td><td>整句扫描正文，「验证删除流程」撞上删帖规则</td><td><code>_instruction_head()</code>：动作词只看冒号前指令</td></tr>
+        <tr><td>删帖回复只剩「这条帖子」</td><td><code>normalize_args</code> 白名单漏了 <code>postTitle</code>，标题被过滤，R3 名称校验拿不到期望值</td><td>白名单补 <code>postTitle / postId / commentContent</code>，并补 3 条单测</td></tr>
+      </tbody>
+    </table>
+
+    <p style="margin-top:12px;color:var(--text-soft)">另修后端：<code>ForumServiceImpl.getPostDetail</code> 的 <code>RuntimeException</code> 改 <code>NotFoundException</code>，删帖回读才拿到 404 而不是 500。回归：<b>776 单测全绿</b>、路由 <b>108/108</b>、前端构建通过；测试数据已清理（<code>forum_post</code> 里无 <code>E2E%</code> 残留）。</p>
+  </section>
+
+  <section id="s54">
+    <div class="sec-head">
+      <div class="sec-num">54</div>
+      <div>
+        <h2>课程归档 / 恢复 + 教学班恢复（2026-12-03）</h2>
+        <p>「归档」不再只能去不能回：课程归档从内部回滚工具改成公开 R2，并补恢复；教学班也补恢复。入口仍是导航栏「智能体」<code>/agent</code>。</p>
+      </div>
+    </div>
+
+    <h3>新增 4 个工具</h3>
+    <table>
+      <thead><tr><th>工具</th><th>风险</th><th>端点</th><th>解析 / 回读</th></tr></thead>
+      <tbody>
+        <tr><td><code>course.archive</code></td><td>R2</td><td><code>POST /api/courses/{id}/archive</code></td><td>从 <code>/api/courses/manage?status=ACTIVE</code> 精确匹配；回读 <code>manage</code> 确认 status=ARCHIVED</td></tr>
+        <tr><td><code>course.restore</code></td><td>R2</td><td><code>POST /api/courses/{id}/restore</code></td><td>从 <code>manage?status=ARCHIVED</code> 精确匹配；回读 <code>manage</code> 确认 status=ACTIVE</td></tr>
+        <tr><td><code>course.manage_list</code></td><td>R0</td><td><code>GET /api/courses/manage</code></td><td>含已归档；<code>course.list</code> 只返回本校 ACTIVE，不能用来找归档课</td></tr>
+        <tr><td><code>class.restore</code></td><td>R2</td><td><code>POST /api/classrooms/{id}/restore</code></td><td>从 <code>class.list?status=ARCHIVED</code> 解析；回读 ACTIVE 列表确认</td></tr>
+      </tbody>
+    </table>
+
+    <h3>真机验收（教师账号，8080 + 8100 + 3000）</h3>
+    <table>
+      <thead><tr><th>原话</th><th>确认卡</th><th>后端复核</th><th>结论</th></tr></thead>
+      <tbody>
+        <tr><td>归档课程《数据结构演示课》</td><td>R2，<code>courseId=10</code></td><td>manage 里 10 = ARCHIVED；<code>/api/courses</code> 不再含 10</td><td>✅</td></tr>
+        <tr><td>恢复课程《数据结构演示课》</td><td>R2，<code>courseId=10</code></td><td>manage 里 10 = ACTIVE</td><td>✅</td></tr>
+        <tr><td>归档《数据结构演示课》的 1 班</td><td>R2，<code>classId=1</code></td><td>ACTIVE 列表消失，ARCHIVED 出现</td><td>✅</td></tr>
+        <tr><td>恢复《数据结构演示课》的 1 班</td><td>R2，<code>classId=1</code></td><td>ACTIVE 恢复，ARCHIVED 清空</td><td>✅</td></tr>
+      </tbody>
+    </table>
+
+    <h3>同时修掉的路由 / 文案问题</h3>
+    <table>
+      <thead><tr><th>现象</th><th>修法</th></tr></thead>
+      <tbody>
+        <tr><td>《数据结构演示课》被相近匹配成《数据结构》，差点归档错课</td><td>归档 / 恢复统一走 <code>_resolve_managed_course</code>，只做精确匹配；相近名只列候选</td></tr>
+        <tr><td>「催一下作业《实验一》」没走 <code>assignment.remind</code></td><td>触发词补「催」；单书名号不再当课程名</td></tr>
+        <tr><td>help 里「学生提交作业 / 题库文档解析入库还没接」已过期</td><td>改成教师不能代提交（学生登录可交）；文档导入指向附件工具</td></tr>
+        <tr><td>「发通知《明天停课》」被工作台模板抢走</td><td>公告写规则支持「发/发布/撤回/删除/置顶 + 通知 + 书名号」，走 ADMIN 工具，教师由 <code>tool_policy</code> 诚实拦截</td></tr>
+        <tr><td>「把《X》归档」被模板抢成备课教案；「归档章节 / 考试」被猜成班会</td><td>无「课程」时接受单书名号归档 / 恢复；章节、考试归档 / 恢复明确回 help（没有公开工具）</td></tr>
+        <tr><td>「我管理的课程」「已归档的课程有哪些」答不上来；「《X》归档了吗」被当成写操作</td><td>新增 <code>extract_course_manage_request</code>（排除作业 / 考试等词）；状态问句转 <code>course.manage_list</code>；「怎么归档」给做法不执行；<code>_compose_reply</code> 补逐门列状态</td></tr>
+        <tr><td>恢复教学班的确认卡写「将移出 1 名学生」</td><td>影响面按工具区分：归档 / 恢复只说可见性，移出学生才说移出</td></tr>
+      </tbody>
+    </table>
+
+    <p style="margin-top:12px;color:var(--text-soft)">回归：<b>829 单测全绿</b>（新增 <code>tests/test_course_archive.py</code> 53 条）· 路由 <b>124/124</b> · 工具总数 <b>143</b>（对外 140，3 个 internal）。验收后数据复原：课程 10 = ACTIVE，教学班 1 = ACTIVE。发通知仍需 ADMIN 账号真机，教师侧只验到 403 诚实提示。</p>
+  </section>
+</main>
+
+<div class="footer">
+  <b>全能教学智能体 · 方案总览</b> · 2026-11-16 · 依据 CodeGraph 索引与两个项目源码分析 · 本页可离线打开、可打印
+</div>
+
+<script>
+(function(){
+  var root=document.documentElement;
+  var btn=document.getElementById('themeBtn');
+  var saved=null;
+  try{saved=localStorage.getItem('agentos-theme')}catch(e){}
+  if(saved==='dark'){root.setAttribute('data-theme','dark');btn.textContent='☀ 浅色'}
+  btn.addEventListener('click',function(){
+    var dark=root.getAttribute('data-theme')==='dark';
+    root.setAttribute('data-theme',dark?'light':'dark');
+    btn.textContent=dark?'◐ 深色':'☀ 浅色';
+    try{localStorage.setItem('agentos-theme',dark?'light':'dark')}catch(e){}
+  });
+
+  var links=[].slice.call(document.querySelectorAll('#toc a'));
+  var sections=links.map(function(a){return document.querySelector(a.getAttribute('href'))}).filter(Boolean);
+  function onScroll(){
+    var y=window.scrollY||document.documentElement.scrollTop;
+    var h=document.documentElement.scrollHeight-window.innerHeight;
+    document.getElementById('progress').style.width=(h>0?(y/h*100):0)+'%';
+    var idx=0;
+    sections.forEach(function(s,i){ if(s.getBoundingClientRect().top<=140) idx=i; });
+    links.forEach(function(a,i){ a.classList.toggle('active',i===idx); });
+  }
+  window.addEventListener('scroll',onScroll,{passive:true});
+  window.addEventListener('resize',onScroll);
+  onScroll();
+})();
+</script>
+</body>
+</html>

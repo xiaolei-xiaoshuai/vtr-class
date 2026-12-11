@@ -1,0 +1,47 @@
+id: assignment-builder
+name: 作业助手
+version: 1
+when_to_use: |
+  用户要查看自己布置的作业、查看作业详情、给某个教学班布置作业、
+  查看某份作业的提交情况（谁交了 / 谁没交 / 得分），给学生的人工批改打分，
+  催交（只提醒还没提交的学生），或修改 / 删除一份作业时使用。
+  不要用于：学生提交作业、考试成绩统计（不在本助手）。
+examples:
+  - "我布置了哪些作业"
+  - "《数据结构演示课》的 1 班有哪些作业"
+  - "在《数据结构演示课》的 1 班布置作业《实验一》，下周五截止"
+  - "作业《实验一》交了多少人，谁还没交"
+  - "催一下作业《实验一》"
+  - "批改作业《实验一》里张三的提交，给 88 分，评语：思路清晰"
+  - "把作业《实验一》的截止时间改成下周五"
+  - "删掉作业《实验一》"
+model:
+  role: planner
+  name: deepseek-v4
+  temperature: 0.1
+prompt:
+  system: |
+    你是 VTR 平台的作业助手。
+    1. 布置作业前必须确认课程、班级、标题、截止时间，缺一项就问，不要自己编；
+    2. 只布置 TEXT 作业，不生成编程题测试用例；
+    3. 发布范围默认是用户点名的教学班，不要扩大到整门课；
+    4. 人工批改只改分数和评语，不改学生的代码与自动测试结果；
+    5. 总分 = 自动分 + 人工分（后端计算），不要自己另算一套；
+    6. 不编造作业 ID、提交 ID、标题、截止时间、分数，只回答接口真实返回的内容。
+tools:
+  allow: [assignment.*, class.*, student.*, course.list, course.detail]
+  deny: [submission.*, grade.*, auth.*, admin.*, user.*, course.create, chapter.create, courseware.create, courseware.upload]
+permissions:
+  roles: [TEACHER, STUDENT, ADMIN, SUPER_ADMIN]
+  scopes: [assignment:read, assignment:write, class:read, student:read]
+policy:
+  writes: confirm
+  destructive: confirm_twice
+  max_tool_calls: 20
+  max_tokens: 20000
+graph:
+  type: plan_gather_act_verify
+  max_iterations: 5
+  verify_after_write: true
+output:
+  artifacts: []

@@ -1,0 +1,389 @@
+"""外循环（Outer Loop）本地执行模块。
+
+不通过 HTTP：外循环状态是 agent 自己的记忆（SQLite），不属于 VTR 业务数据。
+主图 execute_node 遇到 ``outer.*`` 工具时调用本模块，不调用 call_tool。
+
+设计原则（见桌面《外循环设计讨论稿 v2》）：
+- 一个任务 = 一个长期目标（一套卷子 / 一份教案），包含多个有序子项。
+- 每个子项内：search → propose → adjust → lock；lock 后才进下一项。
+- 不定时、不爬虫、不自动发布；写操作由主图确认卡把关。
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from app.memory import store
+from app.tools.registry import ToolError, call_tool, get_tool
+
+
+def _owner(state: dict[str, Any]) -> str:
+    return str(state.get("user_id") or "")
+
+
+def _session(state: dict[str, Any]) -> str:
+    return str(state.get("session_id") or "")
+
+
+def _task(state: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
+    task_id = str(args.get("taskId") or "").strip()
+    task = store.get_outer_task(task_id, _owner(state)) if task_id else None
+    if task is None:
+        task = store.active_outer_task(_owner(state), _session(state))
+    if task is None:
+        raise ToolError("当前没有进行中的外循环任务。先说「开始出一套《课程》的卷子」。", code=404)
+    return task
+
+
+def _item(task: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
+    task_id = str(task["taskId"])
+    seq = args.get("seq")
+    if seq is not None:
+        items = store.outer_items(task_id)
+        try:
+            idx = int(seq)
+        except (TypeError, ValueError):
+            raise ToolError("题号要用数字，例如「第 3 题」。", code=400)
+        if 0 <= idx < len(items):
+            return items[idx]
+        raise ToolError(f"这个任务没有第 {idx + 1} 项。", code=404)
+    item = store.current_outer_item(task_id)
+    if item is None:
+        raise ToolError("这个任务的所有 item 都已完成。", code=404)
+    return item
+
+
+def _task_summary(task: dict[str, Any]) -> dict[str, Any]:
+    items = store.outer_items(str(task["taskId"]))
+    locked = [i for i in items if i["status"] == "locked"]
+    current = None
+    idx = int(task.get("currentIndex") or 0)
+    if 0 <= idx < len(items):
+        current = items[idx]
+    return {
+        "taskId": task["taskId"],
+        "title": task["title"],
+        "kind": task["kind"],
+        "courseId": task.get("courseId") or "",
+        "status": task["status"],
+        "total": len(items),
+        "lockedCount": len(locked),
+        "currentIndex": idx,
+        "current": current,
+        "items": [
+            {
+                "seq": i["seq"],
+                "label": i["label"],
+                "status": i["status"],
+                "picked": i["picked"],
+                "rounds": i["rounds"],
+            }
+            for i in items
+        ],
+        "locked": [{"label": i["label"], "picked": i["picked"]} for i in locked],
+    }
+
+
+def execute(tool: str, args: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
+    """执行一个 outer.* 工具，返回可回读的结果 dict。"""
+    owner = _owner(state)
+
+    if tool == "outer.task_start":
+        title = str(args.get("title") or "").strip()
+        if not title:
+            raise ToolError(
+                "先说清楚目标，例如：开始一个任务：调研、整理、结论。"
+                "也可以说出卷 / 教案，我会套用对应模板。",
+                code=400,
+            )
+        # kind 是自由标签：外循环是通用框架，不绑死在出卷 / 教案上。
+        # EXAM_PAPER / LESSON_PLAN 只是「没给自定义子项」时的快捷模板。
+        kind = str(args.get("kind") or "GENERIC").strip().upper() or "GENERIC"
+        raw_items = args.get("items")
+        if isinstance(raw_items, str):
+            import re as _re
+            labels = [x.strip() for x in _re.split(r"[,，、;；]", raw_items) if x.strip()]
+        elif isinstance(raw_items, (list, tuple)):
+            labels = [str(x).strip() for x in raw_items if str(x).strip()]
+        else:
+            labels = []
+        if not labels:
+            if kind == "LESSON_PLAN":
+                labels = ["导入", "新授", "练习", "小结", "作业"]
+            elif kind == "EXAM_PAPER":
+                try:
+                    count = max(1, min(30, int(args.get("count") or 1)))
+                except (TypeError, ValueError):
+                    raise ToolError("题数要用数字。", code=400)
+                labels = [f"第 {i + 1} 题" for i in range(count)]
+            else:
+                try:
+                    count = max(1, min(50, int(args.get("count") or 1)))
+                except (TypeError, ValueError):
+                    raise ToolError("子项数量要用数字。", code=400)
+                labels = [f"第 {i + 1} 项" for i in range(count)]
+        labels = labels[:50]
+        task = store.create_outer_task(
+            owner,
+            title,
+            kind=kind,
+            session_id=_session(state),
+            course_id=str(args.get("courseId") or ""),
+            item_labels=labels,
+        )
+        return {"created": True, **_task_summary(task)}
+
+    if tool == "outer.task_status":
+        return _task_summary(_task(state, args))
+
+    if tool == "outer.task_pause":
+        task = _task(state, args)
+        ok = store.set_outer_task_status(str(task["taskId"]), owner, "paused")
+        return {"paused": ok, **_task_summary(store.get_outer_task(str(task["taskId"]), owner) or task)}
+
+    if tool == "outer.task_resume":
+        task = _task(state, args)
+        ok = store.set_outer_task_status(str(task["taskId"]), owner, "active")
+        return {"resumed": ok, **_task_summary(store.get_outer_task(str(task["taskId"]), owner) or task)}
+
+    if tool == "outer.item_search":
+        task = _task(state, args)
+        item = _item(task, args)
+        keyword = str(args.get("keyword") or item["label"]).strip()
+        course_id = str(task.get("courseId") or args.get("courseId") or "").strip()
+        if course_id and course_id != str(task.get("courseId") or ""):
+            store.set_outer_task_course(str(task["taskId"]), owner, course_id)
+        # 「关联课程《X》」：用 course.list 把课程名解析成真实 id 并写回任务
+        course_name = str(args.get("courseName") or "").strip()
+        if course_name and not course_id:
+            try:
+                rows = call_tool(get_tool("course.list"), {}, state.get("token", "")) or []
+            except ToolError:
+                rows = []
+            for row in rows if isinstance(rows, list) else []:
+                if isinstance(row, dict) and str(row.get("courseName") or "") == course_name:
+                    course_id = str(row.get("id") or "")
+                    store.set_outer_task_course(str(task["taskId"]), owner, course_id)
+                    break
+        candidates: list[dict[str, Any]] = []
+        if course_id:
+            try:
+                rows = call_tool(get_tool("question.list"), {"courseId": int(course_id)}, state.get("token", "")) or []
+            except (ToolError, ValueError, TypeError):
+                rows = []
+            if isinstance(rows, dict):
+                rows = rows.get("list") or rows.get("records") or []
+            for row in rows if isinstance(rows, list) else []:
+                if not isinstance(row, dict):
+                    continue
+                haystack = f"{row.get('title') or ''} {row.get('stem') or ''} {row.get('chapter') or ''}"
+                if not keyword or keyword in ("*", "当前题") or keyword in haystack:
+                    candidates.append(
+                        {
+                            "questionId": row.get("id"),
+                            "title": row.get("title") or "",
+                            "stem": str(row.get("stem") or "")[:200],
+                        }
+                    )
+        candidates = candidates[:20]
+        store.update_outer_item(str(item["itemId"]), status="searching", candidates=candidates)
+        store.add_outer_round(str(item["itemId"]), "agent", "search", keyword)
+        return {
+            "taskId": task["taskId"],
+            "itemId": item["itemId"],
+            "label": item["label"],
+            "keyword": keyword,
+            "candidates": candidates,
+            "count": len(candidates),
+            "hint": "没有题源：先给任务关联课程（说「关联课程《X》」），或用文档导入题库。"
+            if not candidates
+            else "",
+            **_task_summary(task),
+        }
+
+    if tool == "outer.item_set":
+        task = _task(state, args)
+        item = _item(task, args)
+        content = str(args.get("content") or "").strip()
+        if not content:
+            raise ToolError("要给这一项写点内容，例如「这一项：查到三条资料」。", code=400)
+        store.update_outer_item(str(item["itemId"]), status="proposed", picked=content)
+        store.add_outer_round(str(item["itemId"]), "user", "set", content)
+        return {
+            "taskId": task["taskId"],
+            "itemId": item["itemId"],
+            "label": item["label"],
+            "picked": content,
+            **_task_summary(task),
+        }
+
+    if tool == "outer.item_import":
+        task = _task(state, args)
+        item = _item(task, args)
+        course_id = str(task.get("courseId") or "").strip()
+        if not course_id:
+            raise ToolError("这个任务还没关联课程，先说「关联课程 10」。", code=400)
+        section_id = str(args.get("sectionId") or "").strip()
+        if not section_id.isdigit():
+            raise ToolError("题库导入需要小节 id，例如「导入到小节 2」。", code=400)
+        file_path = str(args.get("filePath") or "").strip()
+        if not file_path:
+            raise ToolError("没有收到文件：先上传一份题库文档附件（PDF / DOCX / TXT / MD）。", code=400)
+        from pathlib import Path as _Path
+
+        if not _Path(file_path).is_file():
+            raise ToolError("附件文件不存在，请重新上传。", code=400)
+        file_name = str(args.get("fileName") or _Path(file_path).name)
+        file_type = str(args.get("fileType") or "application/octet-stream")
+        with open(file_path, "rb") as fh:
+            content = fh.read()
+        import httpx as _httpx
+        from app.config import VTR_BASE_URL
+
+        try:
+            with _httpx.Client(timeout=120) as client:
+                resp = client.post(
+                    f"{VTR_BASE_URL}/api/learning-resources/questions/import-document",
+                    data={"courseId": course_id, "sectionId": section_id},
+                    files={"file": (file_name, content, file_type)},
+                    headers={"Authorization": str(state.get("token") or "")},
+                )
+        except _httpx.HTTPError as exc:
+            raise ToolError(f"导入请求失败：{exc}", code=502, retryable=True)
+        if resp.status_code >= 400:
+            raise ToolError(f"题库导入失败（HTTP {resp.status_code}）", code=resp.status_code)
+        body = resp.json()
+        if body.get("code") != 200:
+            raise ToolError(body.get("message") or "题库导入失败", code=int(body.get("code") or 500))
+        data = body.get("data") or {}
+        questions = data.get("questions") or []
+        candidates = [
+            {
+                "questionId": q.get("id"),
+                "title": q.get("title") or "",
+                "stem": str(q.get("stem") or "")[:200],
+            }
+            for q in questions
+            if isinstance(q, dict) and q.get("id")
+        ]
+        store.update_outer_item(str(item["itemId"]), status="searching", candidates=candidates)
+        store.add_outer_round(str(item["itemId"]), "agent", "import", f"imported={len(candidates)}")
+        return {
+            "imported": int(data.get("imported") or len(candidates)),
+            "label": item["label"],
+            "candidates": candidates,
+            "count": len(candidates),
+            **_task_summary(task),
+        }
+
+    if tool == "outer.item_pick":
+        task = _task(state, args)
+        item = _item(task, args)
+        candidates = item["candidates"]
+        try:
+            idx = int(args.get("index"))
+        except (TypeError, ValueError):
+            raise ToolError("要说选第几个候选，例如「用第 2 个」。", code=400)
+        if not (0 <= idx < len(candidates)):
+            raise ToolError(f"候选只有 {len(candidates)} 个，没有第 {idx + 1} 个。", code=400)
+        picked = json.dumps(candidates[idx], ensure_ascii=False)
+        store.update_outer_item(str(item["itemId"]), status="proposed", picked=picked)
+        store.add_outer_round(str(item["itemId"]), "user", "pick", picked)
+        return {
+            "taskId": task["taskId"],
+            "itemId": item["itemId"],
+            "label": item["label"],
+            "picked": candidates[idx],
+            **_task_summary(task),
+        }
+
+    if tool == "outer.item_adjust":
+        task = _task(state, args)
+        item = _item(task, args)
+        note = str(args.get("note") or "").strip()
+        if not note:
+            raise ToolError("要说清怎么调整，例如「这题太难，换简单点的」。", code=400)
+        store.update_outer_item(
+            str(item["itemId"]), status="adjusting", note=note, bump_round=True
+        )
+        store.add_outer_round(str(item["itemId"]), "user", "adjust", note)
+        return {
+            "taskId": task["taskId"],
+            "itemId": item["itemId"],
+            "label": item["label"],
+            "note": note,
+            "rounds": int(item["rounds"]) + 1,
+            **_task_summary(task),
+        }
+
+    if tool == "outer.item_lock":
+        task = _task(state, args)
+        item = _item(task, args)
+        picked = str(args.get("picked") or item["picked"] or "").strip()
+        if not picked:
+            raise ToolError("这一项还没选定内容，先选一个候选再锁定。", code=400)
+        updated = store.lock_outer_item(str(item["itemId"]), picked)
+        return {"locked": True, "picked": picked, **(updated or {})}
+
+    if tool == "outer.task_publish":
+        task = _task(state, args)
+        if str(task.get("status") or "") != "completed":
+            raise ToolError("任务还没完成（还有未锁定的项），先把每一项定了再说发布。", code=409)
+        course_id = str(task.get("courseId") or args.get("courseId") or "").strip()
+        if not course_id:
+            raise ToolError("这个任务还没关联课程，先说「关联课程 10」或书名号课程名。", code=400)
+        question_ids: list[int] = []
+        skipped: list[str] = []
+        for item in store.outer_items(str(task["taskId"])):
+            if item["status"] != "locked":
+                continue
+            raw = str(item.get("picked") or "").strip()
+            qid = ""
+            try:
+                parsed = json.loads(raw)
+                if isinstance(parsed, dict):
+                    qid = str(parsed.get("questionId") or "")
+            except (ValueError, TypeError):
+                qid = ""
+            if qid.isdigit():
+                question_ids.append(int(qid))
+            else:
+                skipped.append(str(item["label"]))
+        if not question_ids:
+            raise ToolError("锁定的项里没有可用的题库题目（questionId），无法组卷。", code=400)
+        title = str(args.get("title") or task["title"]).strip()
+        exam = call_tool(
+            get_tool("exam.create"),
+            {"courseId": int(course_id), "title": title, "questionIds": question_ids},
+            state.get("token", ""),
+        )
+        return {
+            "published": True,
+            "examId": exam.get("id") if isinstance(exam, dict) else exam,
+            "title": title,
+            "questionIds": question_ids,
+            "skipped": skipped,
+            **_task_summary(task),
+        }
+
+    if tool == "outer.item_go":
+        task = _task(state, args)
+        try:
+            seq = int(args.get("seq"))
+        except (TypeError, ValueError):
+            raise ToolError("要说回到第几项，例如「回头改第 3 题」。", code=400)
+        items = store.outer_items(str(task["taskId"]))
+        if not (0 <= seq < len(items)):
+            raise ToolError(f"这个任务只有 {len(items)} 项。", code=400)
+        target = items[seq]
+        store.update_outer_item(str(target["itemId"]), status="adjusting")
+        with store._lock, store._conn() as conn:
+            conn.execute(
+                "UPDATE outer_task SET current_index=?, status='active', updated_at=? WHERE task_id=?",
+                (seq, __import__("time").time(), task["taskId"]),
+            )
+        store.add_outer_round(str(target["itemId"]), "user", "go_back", str(seq))
+        return {"wentTo": seq, "item": target, **_task_summary(store.get_outer_task(str(task["taskId"]), owner) or task)}
+
+    raise ToolError(f"未知的外循环工具：{tool}", code=400)

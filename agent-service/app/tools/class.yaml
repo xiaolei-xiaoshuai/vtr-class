@@ -1,0 +1,106 @@
+agent: class-builder
+
+# 班级 / 学生域：VTR 教学班（/api/classrooms）。读走 my-classrooms / 名单；
+# 写走 class.create / class.update / class.add_students / class.remove_student / class.archive，权限由 VTR 裁决（TEACHER 够用）。
+# 工作台班级（/api/workbench/classes）是另一套，见 wb-class.yaml，别混。
+tools:
+  - name: class.create
+    description: 在某门课下建一个教学班（班级名必填；年级 / 学期 / 描述 / 邀请码可选）
+    risk: R2
+    method: POST
+    path: /api/classrooms
+    body: [courseId, className, description, grade, semester, inviteCode]
+    required: [courseId, className]
+    response_hint: 返回新班级 ID。courseId 是课程 id（先用 course.list 查到，别猜）；inviteCode 是 4-16 位字母数字
+
+  - name: class.update
+    description: 修改某个教学班的名称 / 描述 / 年级 / 学期 / 邀请码
+    risk: R2
+    method: PUT
+    path: /api/classrooms/{id}
+    body: [className, description, grade, semester, inviteCode]
+    required: [id]
+    response_hint: 无返回值；改完会回读 my-classrooms 确认
+
+  - name: class.add_students
+    description: 把一个或多个学生加进某个教学班（学生 id 列表或学号列表二选一）
+    risk: R2
+    method: POST
+    path: /api/classrooms/students
+    body: [classroomId, studentIds, studentNumbers]
+    required: [classroomId]
+    response_hint: 无返回值；改完会回读该班名单确认。studentIds 是真实学生 id（先用 student.list 查到）；studentNumbers 是学号字符串
+
+  - name: class.parse_roster
+    description: 解析上传的学生名单文件（CSV / TXT / XLSX / XLS），返回学号和姓名；只读，不写库
+    risk: R0
+    method: POST
+    path: /api/students/parse-roster
+    multipart: true
+    body: [file]
+    required: [file]
+    response_hint: 对象，字段 total / skipped / students[{studentNumber, name}]；识别「学号 / 姓名」表头，没表头时第一列学号、第二列姓名；跳过去掉无学号行并去重
+
+  - name: class.remove_student
+    description: 把某个学生移出某个教学班（不影响该生账号，只解除教学班关系）
+    risk: R3
+    method: DELETE
+    path: /api/classrooms/{classroomId}/students/{studentId}
+    required: [classroomId, studentId]
+    response_hint: 无返回值；R3 两次确认 + 输入学生姓名；改完会回读该班名单确认
+
+  - name: class.archive
+    description: 归档一个教学班（学生关系保留，但班不再显示为 ACTIVE）
+    risk: R2
+    method: POST
+    path: /api/classrooms/{id}/archive
+    required: [id]
+    response_hint: 无返回值；归档后 my-classrooms 默认列表（status=ACTIVE）里看不到它
+
+  - name: class.restore
+    description: 恢复一个已归档的教学班（恢复后重新出现在默认列表里）
+    risk: R2
+    method: POST
+    path: /api/classrooms/{id}/restore
+    required: [id]
+    response_hint: 无返回值；只有已归档的班能恢复；回读 my-classrooms（ACTIVE）确认
+
+  - name: class.list
+    description: 查看我（当前教师）的教学班列表
+    risk: R0
+    method: GET
+    path: /api/classrooms/my-classrooms
+    query: [page, size, keyword, status]
+    defaults:
+      page: 1
+      size: 20
+      status: ACTIVE
+    response_hint: 分页对象，list 里字段 id / className / courseId / studentCount / semester / grade
+
+  - name: class.detail
+    description: 查看某个教学班的详情（课程、人数、年级、学期、邀请码）
+    risk: R0
+    method: GET
+    path: /api/classrooms/{classId}
+    required: [classId]
+
+  - name: class.students
+    description: 查看某个教学班的学生名单
+    risk: R0
+    method: GET
+    path: /api/classrooms/{classId}/students
+    query: [page, size]
+    defaults:
+      page: 1
+      size: 50
+    required: [classId]
+
+  - name: student.list
+    description: 查看我名下的学生（可按班级、姓名过滤）
+    risk: R0
+    method: GET
+    path: /api/students/my-students
+    query: [page, size, keyword, classroomId]
+    defaults:
+      page: 1
+      size: 50

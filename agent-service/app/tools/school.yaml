@@ -1,0 +1,10 @@
+agent: course-builder
+
+# 课程域用到的学校基础信息：只读，用来解决"不知道院系/不知道该填什么"。
+tools:
+  - name: school.structure
+    description: 读取学校的院系与专业结构
+    risk: R0
+    method: GET
+    path: /api/schools/{schoolId}/academic-structure
+    required: [schoolId]

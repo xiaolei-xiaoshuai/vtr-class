@@ -1,0 +1,14 @@
+agent: outer-builder
+
+# Bot 间交接（coordinate_bots）：本地工具，不走 HTTP。
+# A 把自包含任务书派给 B，B 用自己的身份（人设/模型/权限/记忆）执行，结果定向回流 A 的会话。
+# path 仅为 ToolSpec 占位，执行由 app/bot_handoff.py 的 execute 完成。
+tools:
+  - name: bot.delegate
+    description: 把一份自包含任务书交给另一个机器人执行，它用自己的身份/人设/模型完成，结果回到当前会话
+    risk: R1
+    method: POST
+    path: /local/bot/delegate
+    body: [targetBot, task, sessionId]
+    required: [targetBot, task]
+    response_hint: 返回交接结果（handoffId / toBot / model / result）。task 必须自包含：目标、约束、需要的输入都写清楚，因为 B 看不到 A 的对话

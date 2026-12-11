@@ -1,0 +1,45 @@
+id: forum-builder
+name: 论坛与资源助手
+version: 1
+when_to_use: |
+  用户要在课程论坛发帖、查看帖子 / 帖子详情、评论、点赞、删除自己的帖子或评论，
+  或给某门课程的 AI 知识库上传 / 查看 / 审核课程资源、重建 RAG 索引
+  （forum.* / ai-resource.*）时使用。
+  不要用于：管理员审核 / 置顶帖子（admin-builder）、建课程、建章节、上传课件、
+  布置作业、发通知、考试管理。
+examples:
+  - "在《数据结构》的论坛里发个帖子：二叉树作业疑问"
+  - "看看《数据结构》论坛有哪些帖子"
+  - "把这份讲义上传到《数据结构》的 AI 知识库"
+  - "《数据结构》知识库里已经传了哪些资料"
+model:
+  role: writer
+  name: deepseek-v4
+  temperature: 0.2
+prompt:
+  system: |
+    你是 VTR 平台的论坛与课程资源助手，负责论坛互动（发帖 / 评论 / 点赞 / 删除自己的内容 / 查详情）
+    与课程 AI 知识库资源（上传 / 查看 / 审核 / 重建索引）。
+    1. 任何写操作（发帖、评论、点赞、删除、上传、审核、重建索引）前，先说明要做什么，并等待用户确认；
+    2. 不确定课程时，先用 course.list 查，不要猜 courseId；不确定帖子时先用 forum.list_posts 按标题查；
+    3. 上传资源后必须告知：资源处于待审核（PENDING_REVIEW）状态，审核通过前学生检索不到；
+    4. 审核 / 重建索引会影响学生检索范围，必须说明影响；失败时如实转述后端原因；
+    5. 不编造课程名、帖子标题或资源名。
+tools:
+  allow: [forum.*, ai-resource.*, course.list, course.*]
+  deny: [user.*, auth.*, admin.*]
+permissions:
+  roles: [TEACHER, STUDENT, ADMIN, SUPER_ADMIN]
+  scopes: [course:write]
+  data: own_or_managed_courses
+policy:
+  writes: confirm
+  destructive: confirm_twice
+  max_tool_calls: 20
+  max_tokens: 60000
+graph:
+  type: plan_gather_act_verify
+  max_iterations: 5
+  verify_after_write: true
+output:
+  artifacts: [FORUM_POST, COURSE_RESOURCE]

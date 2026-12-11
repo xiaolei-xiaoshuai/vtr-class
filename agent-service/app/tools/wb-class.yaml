@@ -1,0 +1,159 @@
+agent: workbench-builder
+
+# 工作台「班级 / 学生」结构化工具（P8）。
+# 只操作教师工作台（/api/workbench/classes），不是 VTR 教学班（/api/classes，仍只读）。
+# 真相源仍是工作台的 state_json；这些接口只是把班级/学生片段做成了可查询、可写的结构化入口。
+tools:
+  - name: workbench.class_list
+    description: 查看我在工作台里的班级列表（带学生数）
+    risk: R0
+    method: GET
+    path: /api/workbench/classes
+    response_hint: 数组，字段 id / stateId / name / room / headTeacher / studentCount
+
+  - name: workbench.class_create
+    description: 在工作台新建一个班级（写操作，必须确认）
+    risk: R2
+    method: POST
+    path: /api/workbench/classes
+    body: [name, room, headTeacher]
+    required: [name]
+    response_hint: WorkbenchClassVO：id / stateId / name / room / headTeacher / studentCount
+
+  - name: workbench.class_rename
+    description: 修改工作台班级的名称 / 教室（写操作，必须确认）
+    risk: R2
+    method: PUT
+    path: /api/workbench/classes/{id}
+    body: [name, room, headTeacher]
+    required: [id]
+    response_hint: WorkbenchClassVO
+
+  - name: workbench.student_list
+    description: 查看工作台某个班的学生名单
+    risk: R0
+    method: GET
+    path: /api/workbench/classes/{id}/students
+    required: [id]
+    response_hint: 数组，字段 id / classId / stateId / name / studentNo / gender
+
+  - name: workbench.class_overview
+    description: 看某个工作台班级的全景：课表 / 值日 / 座位 / 成绩 / 作业 / 档案（只读）
+    risk: R0
+    method: GET
+    path: /api/workbench/classes/{id}/overview
+    required: [id]
+    response_hint: 对象，字段 class / timetable / duty / seats / exams / homework / archive
+
+  - name: workbench.student_add
+    description: 给工作台某个班加一名学生（写操作，必须确认）
+    risk: R2
+    method: POST
+    path: /api/workbench/classes/{id}/students
+    body: [name, studentNo, gender]
+    required: [id, name]
+    response_hint: 新增学生数组
+
+  - name: workbench.student_remove
+    description: 从工作台某个班移除一名学生（破坏性操作，R3 两次确认 + 输入学生姓名）
+    risk: R3
+    method: DELETE
+    path: /api/workbench/classes/{id}/students/{studentId}
+    required: [id, studentId]
+    response_hint: 被移除的学生
+
+  - name: workbench.timetable_set
+    description: 把工作台某个班排进周课表的某一格（写操作，必须确认）
+    risk: R2
+    method: PUT
+    path: /api/workbench/classes/{id}/timetable
+    body: [day, period, kind, room, note]
+    required: [id, day, period]
+    defaults:
+      kind: 正课
+    response_hint: 对象，字段 classId / className / day / periodId / period / kind / room / note / version；period 支持节次 id（p1）、第几节（1 / 第1节 / 第一节）或节次名（早读）
+
+  - name: workbench.timetable_batch
+    description: 工作台某个班整表调课：批量写入一周的课表（写操作，必须确认；某格原排别的班会直接覆盖）
+    risk: R2
+    method: PUT
+    path: /api/workbench/classes/{id}/timetable/batch
+    body: [cells]
+    required: [id, cells]
+    response_hint: 对象，字段 classId / className / count / cells[{day,periodId,period,kind,room,note}] / version；cells 是 [{day,period,kind?,room?,note?}]，day 1-7（周一到周日），period 支持节次 id（p1）/ 第几节 / 节次名（早读）；一次覆盖所有 cells，和前端「我的课表」批量编辑一致
+
+  - name: workbench.timetable_remove
+    description: 从工作台某个班的周课表里删掉某一格（写操作，必须确认；只删这个班的课）
+    risk: R2
+    method: DELETE
+    path: /api/workbench/classes/{id}/timetable
+    query: [day, period]
+    required: [id, day, period]
+    response_hint: 对象，字段 classId / className / day / periodId / period / removed / version；这一格是别的班或其它安排时后端返回 409，不会误删
+
+  - name: workbench.duty_set
+    description: 设置工作台某个班某一天的值日学生（整组替换；写操作，必须确认）
+    risk: R2
+    method: PUT
+    path: /api/workbench/classes/{id}/duty
+    body: [day, students]
+    required: [id, day, students]
+    response_hint: 对象，字段 classId / className / day / students[] / version；students 里可以放姓名 / 学号 / 学生 id，必须是这个班的学生
+
+  - name: workbench.duty_clear
+    description: 清空工作台某个班某一天的值日安排（写操作，必须确认）
+    risk: R2
+    method: DELETE
+    path: /api/workbench/classes/{id}/duty
+    query: [day]
+    required: [id, day]
+    response_hint: 对象，字段 classId / className / day / cleared / version；这一天本来没有安排时 cleared=false，也算成功
+
+  - name: workbench.seat_set
+    description: 把工作台某个班的某位学生安排到指定座位（写操作，必须确认）
+    risk: R2
+    method: PUT
+    path: /api/workbench/classes/{id}/seats
+    body: [student, seat]
+    required: [id, student, seat]
+    response_hint: 对象，字段 classId / className / student / seat / version；座位键用「行-列」（从 0 开始，如 2-1）或讲台两侧 L0 / R0；座位已经有人时 409
+
+  - name: workbench.seat_clear
+    description: 清空工作台某个班某位学生的座位（写操作，必须确认）
+    risk: R2
+    method: DELETE
+    path: /api/workbench/classes/{id}/seats
+    query: [student]
+    required: [id, student]
+    response_hint: 对象，字段 classId / className / student / cleared / version；本来没排也算成功
+
+  - name: workbench.seat_auto
+    description: 工作台某个班自动排座：按名单顺序行优先填满「排 × 列」网格（写操作，必须确认）
+    risk: R2
+    method: POST
+    path: /api/workbench/classes/{id}/seats/auto
+    body: [rows, cols, startRow, startCol, keepExisting]
+    required: [id, rows, cols]
+    defaults:
+      startRow: 0
+      startCol: 0
+      keepExisting: false
+    response_hint: 对象，字段 classId / className / rows / cols / keepExisting / count / assigned[{studentId,student,seat}] / version；默认先清空本班座位再整批重排；keepExisting=true 只给没座位的学生补空位；座位不够时 400，整批不生效
+
+  - name: workbench.score_set
+    description: 登记 / 修改工作台某场考试里某位学生的成绩（写操作，必须确认）
+    risk: R2
+    method: PUT
+    path: /api/workbench/classes/{id}/scores
+    body: [exam, student, part, score]
+    required: [id, exam, student, score]
+    response_hint: 对象，字段 classId / className / examId / examName / student / part / score / full / version；exam 可传考试 id 或标题；单分项考试 part 可不填；分数不能超过满分
+
+  - name: workbench.score_clear
+    description: 清空工作台某场考试里某位学生的成绩（写操作，必须确认）
+    risk: R2
+    method: DELETE
+    path: /api/workbench/classes/{id}/scores
+    query: [exam, student, part]
+    required: [id, exam, student]
+    response_hint: 对象，字段 classId / className / examId / examName / student / part / cleared / version；多分项考试要指定 part；本来没登记也算成功

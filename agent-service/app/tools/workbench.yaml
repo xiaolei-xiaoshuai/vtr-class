@@ -1,0 +1,320 @@
+agent: workbench-builder
+
+# 工作台 6 个高频模板（P3）：教案 / 课件 / 分层作业 / 反思 / 评语 / 工作总结。
+# VTR 的 /api/ai/teaching-agent 需要 Kimi API Key；没配置时 503，前端会如实提示"复制 prompt 到工作台"。
+# 工具都是任务级能力，不是 24 个 TPLS 的 1:1 包装——只接 6 个高频。
+tools:
+  - name: workbench.lesson_plan
+    description: 生成一份教案草稿（按 TPLS[0] 的 prompt 结构）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [courseId, message]
+    defaults:
+      agentTask: LESSON_PLAN
+    response_hint: AiAgentArtifactVO：id / title / content / status / sources / hasEvidence
+
+  - name: workbench.ppt_outline
+    description: 生成课件大纲（按页列出标题、要点、互动设计）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [courseId, message]
+    defaults:
+      agentTask: TEACHING_OUTLINE
+
+  - name: workbench.homework
+    description: 出分层作业（基础 / 提高 / 拓展三层）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [courseId, message]
+    defaults:
+      agentTask: QUESTION_GENERATION
+
+  - name: workbench.reflection
+    description: 写一篇教学反思（教学亮点 + 问题 + 改进）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [courseId, message]
+    defaults:
+      agentTask: TUTOR
+
+  - name: workbench.comments
+    description: 批量写学生评语（本学科，先选班级再选学生）
+    risk: R2
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [courseId, message]
+    defaults:
+      agentTask: LEARNING_ANALYSIS
+
+  - name: workbench.summary
+    description: 写学期教学工作总结 / 计划
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [courseId, message]
+    defaults:
+      agentTask: TUTOR
+
+  - name: ai.list
+    description: 查看某门课程的 AI 产物（教案 / 题目 / 学情 / 大纲）
+    risk: R0
+    method: GET
+    path: /api/ai/teaching-agent/artifacts
+    query: [courseId]
+    required: [courseId]
+    response_hint: 数组，字段 id / title / status / taskType / content / hasEvidence
+
+  - name: ai.review
+    description: 审核一个 AI 产物（通过 / 打回 / 使用）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent/artifacts/{id}/review
+    query: [action, remark]
+    body: []
+    required: [id, action]
+    response_hint: AiAgentArtifactVO，status 会变成 APPROVED / USED / PENDING_REVIEW
+
+  - name: ai.retrieve
+    description: 知识检索（RAG）：按课程 + 查询词检索教材片段 + 来源
+    risk: R0
+    method: GET
+    path: /api/ai/retrieve
+    query: [courseId, query, chapter]
+    required: [courseId, query]
+    response_hint: 对象：documentName / content / chunkCount / retrievalMode / sources
+    note: 需要 VTR 重启加载 /api/ai/retrieve 端点（P4 新增）；未重启时 404
+
+  - name: workbench.draft
+    description: 保存一份模板草稿（不调用模型，骨架 + 提示词，供教师补全或审核）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent/drafts
+    body: [courseId, specId, taskType, title, content, scopeJson]
+    required: [title, content]
+    response_hint: AiAgentArtifactVO：id / title / content / status / reviewRemark
+
+  - name: workbench.shuoke
+    description: 说课稿（模型未配置时自动转存模板草稿）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [message]
+    defaults:
+      agentTask: TUTOR
+      contextTitle: 说课稿
+    note: 有课程名时自动解析 courseId；没有也能生成（课程知识库检索会跳过）
+
+  - name: workbench.review
+    description: 单元复习课（模型未配置时自动转存模板草稿）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [message]
+    defaults:
+      agentTask: TUTOR
+      contextTitle: 单元复习课
+    note: 有课程名时自动解析 courseId；没有也能生成（课程知识库检索会跳过）
+
+  - name: workbench.report
+    description: 试卷分析报告（模型未配置时自动转存模板草稿）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [message]
+    defaults:
+      agentTask: LEARNING_ANALYSIS
+      contextTitle: 试卷分析报告
+    note: 有课程名时自动解析 courseId；没有也能生成（课程知识库检索会跳过）
+
+  - name: workbench.jiangping
+    description: 试卷讲评课（模型未配置时自动转存模板草稿）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [message]
+    defaults:
+      agentTask: LEARNING_ANALYSIS
+      contextTitle: 试卷讲评课
+    note: 有课程名时自动解析 courseId；没有也能生成（课程知识库检索会跳过）
+
+  - name: workbench.fudao
+    description: 临界生辅导计划（模型未配置时自动转存模板草稿）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [message]
+    defaults:
+      agentTask: LEARNING_ANALYSIS
+      contextTitle: 临界生辅导计划
+    note: 有课程名时自动解析 courseId；没有也能生成（课程知识库检索会跳过）
+
+  - name: workbench.parent
+    description: 家长沟通（模型未配置时自动转存模板草稿）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [message]
+    defaults:
+      agentTask: TUTOR
+      contextTitle: 家长沟通
+    note: 有课程名时自动解析 courseId；没有也能生成（课程知识库检索会跳过）
+
+  - name: workbench.notice
+    description: 学科通知（模型未配置时自动转存模板草稿）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [message]
+    defaults:
+      agentTask: TUTOR
+      contextTitle: 学科通知
+    note: 有课程名时自动解析 courseId；没有也能生成（课程知识库检索会跳过）
+
+  - name: workbench.praise
+    description: 进步表扬语（模型未配置时自动转存模板草稿）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [message]
+    defaults:
+      agentTask: LEARNING_ANALYSIS
+      contextTitle: 进步表扬语
+    note: 有课程名时自动解析 courseId；没有也能生成（课程知识库检索会跳过）
+
+  - name: workbench.banhui
+    description: 班会课方案（模型未配置时自动转存模板草稿）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [message]
+    defaults:
+      agentTask: TUTOR
+      contextTitle: 班会课方案
+    note: 班主任模板，不需要课程 ID
+
+  - name: workbench.hr_comments
+    description: 期末评语（批量）（模型未配置时自动转存模板草稿）
+    risk: R2
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [message]
+    defaults:
+      agentTask: LEARNING_ANALYSIS
+      contextTitle: 期末评语（批量）
+    note: 班主任模板，不需要课程 ID
+
+  - name: workbench.hr_parent
+    description: 家长沟通（班主任）（模型未配置时自动转存模板草稿）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [message]
+    defaults:
+      agentTask: TUTOR
+      contextTitle: 家长沟通（班主任）
+    note: 班主任模板，不需要课程 ID
+
+  - name: workbench.talk
+    description: 谈心谈话提纲（模型未配置时自动转存模板草稿）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [message]
+    defaults:
+      agentTask: TUTOR
+      contextTitle: 谈心谈话提纲
+    note: 班主任模板，不需要课程 ID
+
+  - name: workbench.hr_notice
+    description: 家长群通知（模型未配置时自动转存模板草稿）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [message]
+    defaults:
+      agentTask: TUTOR
+      contextTitle: 家长群通知
+    note: 班主任模板，不需要课程 ID
+
+  - name: workbench.pmeeting
+    description: 家长会发言稿（模型未配置时自动转存模板草稿）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [message]
+    defaults:
+      agentTask: TUTOR
+      contextTitle: 家长会发言稿
+    note: 班主任模板，不需要课程 ID
+
+  - name: workbench.hr_report
+    description: 全科成绩分析（模型未配置时自动转存模板草稿）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [message]
+    defaults:
+      agentTask: LEARNING_ANALYSIS
+      contextTitle: 全科成绩分析
+    note: 班主任模板，不需要课程 ID
+
+  - name: workbench.activity
+    description: 活动策划（模型未配置时自动转存模板草稿）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [message]
+    defaults:
+      agentTask: TUTOR
+      contextTitle: 活动策划
+    note: 班主任模板，不需要课程 ID
+
+  - name: workbench.birthday
+    description: 生日祝福（模型未配置时自动转存模板草稿）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [message]
+    defaults:
+      agentTask: TUTOR
+      contextTitle: 生日祝福
+    note: 班主任模板，不需要课程 ID
+
+  - name: workbench.hr_summary
+    description: 班主任工作总结 / 计划（模型未配置时自动转存模板草稿）
+    risk: R1
+    method: POST
+    path: /api/ai/teaching-agent
+    body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
+    required: [message]
+    defaults:
+      agentTask: TUTOR
+      contextTitle: 班主任工作总结 / 计划
+    note: 班主任模板，不需要课程 ID

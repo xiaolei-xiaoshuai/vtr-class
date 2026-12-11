@@ -1,0 +1,100 @@
+agent: course-builder
+
+# 考试 / 章节测验域：读走 /api/exams（按课程）与 /api/chapter-quizzes（按课程 + 小节）；
+# 写走 /api/exams（创建草稿 + 发布），两者在 VTR 里是同一张 chapter_quiz 表，用 assessmentType 区分。
+# 接口形态不一样，别互相替代：
+#   · 考试按课程查（courseId 必填），返回数组，不是分页；
+#   · 章节测验只能按"课程 + 小节"查（courseId、sectionId 都必填），后端没有"整门课的测验列表"接口；
+#   · 创建考试是草稿（DRAFT），发布才会通知学生；发布前每道题必须 PUBLISHED。
+tools:
+  - name: exam.list
+    description: 查看某门课的全部考试（教师看全部状态，学生只看已发布）
+    risk: R0
+    method: GET
+    path: /api/exams
+    query: [courseId]
+    required: [courseId]
+    response_hint: 数组（不分页），字段 id / courseId / title / description / totalScore / durationMinutes / attemptLimit / startAt / endAt / status / questionCount / completed / lastScore
+
+  - name: exam.detail
+    description: 查看单场考试的详情；教师版带参考答案与解析，学生版不带
+    risk: R0
+    method: GET
+    path: /api/exams/{id}
+    required: [id]
+    response_hint: 单场考试对象，在列表字段之外多一个 questions[]（id / title / stem / questionType / options / score / sortOrder）
+
+  - name: quiz.list
+    description: 查看某个课程某个小节下的章节测验（必须同时给 courseId 和 sectionId）
+    risk: R0
+    method: GET
+    path: /api/chapter-quizzes
+    query: [courseId, sectionId]
+    required: [courseId, sectionId]
+    response_hint: 数组（不分页），字段 id / courseId / chapter / sectionId / assessmentType / title / totalScore / durationMinutes / attemptLimit / startAt / endAt / status / questionCount
+  - name: exam.questions
+    description: 查看某门课题库里的题目（组卷前选题用，只读）
+    risk: R0
+    method: GET
+    path: /api/learning-resources/questions
+    query: [courseId]
+    required: [courseId]
+    response_hint: 数组，字段 id / title / stem / questionType / options / answer / status（DRAFT / PUBLISHED）/ score；只有 PUBLISHED 的题能进考试
+
+  - name: exam.create
+    description: 在某门课下创建一场考试草稿（题目必须都来自该课题库且已发布；创建后 status=DRAFT，不会通知学生）
+    risk: R2
+    method: POST
+    path: /api/exams
+    body: [courseId, title, description, totalScore, durationMinutes, attemptLimit, startAt, endAt, shuffleQuestions, questions, questionIds]
+    required: [courseId, title]
+    defaults:
+      totalScore: 100
+      durationMinutes: 60
+      attemptLimit: 1
+    response_hint: >-
+      返回新考试 ID。组卷：questionIds 是课程题库里 PUBLISHED 题目的 id 列表
+      （先用 exam.questions 查到，别猜 id）；缺省时先落空卷，需要再补题。
+
+  - name: exam.publish
+    description: 发布一场考试草稿（会校验每道题目已 PUBLISHED，并给相关学生发站内通知）
+    risk: R2
+    method: POST
+    path: /api/exams/{id}/publish
+    required: [id]
+    response_hint: 无返回值；成功后该考试进入 PUBLISHED 状态，学生可见
+
+  - name: exam.archive
+    description: 归档一场已发布考试（学生端不再显示；后端没有取消归档端点，归档后不能编辑 / 删除，操作不可逆）
+    risk: R2
+    method: POST
+    path: /api/exams/{id}/archive
+    required: [id]
+    response_hint: 无返回值；只有 PUBLISHED 状态建议归档，草稿请直接删除或发布；id 先用 exam.list 按标题查到
+
+  - name: exam.update
+    description: 修改一场考试草稿（标题 / 说明 / 总分 / 时长 / 次数 / 开始时间 / 题目）；已发布的考试必须先归档
+    risk: R2
+    method: PUT
+    path: /api/exams/{id}
+    body: [title, description, totalScore, durationMinutes, attemptLimit, startAt, endAt, shuffleQuestions, questions]
+    required: [id, title]
+    response_hint: 无返回值；后端只允许 DRAFT 状态编辑，已发布会返回「已发布考试请先归档后再编辑」；questions 是整批替换
+
+  - name: exam.delete
+    description: 删除一场考试草稿（只有 DRAFT 且没有任何作答记录才能删；破坏性，两次确认 + 输入考试标题）
+    risk: R3
+    method: DELETE
+    path: /api/exams/{id}
+    required: [id]
+    response_hint: 无返回值；已发布 / 已有作答记录会被后端拒绝，必须先归档并确认无人作答
+
+  - name: exam.results
+    description: 查看某场考试的统计结果（参与人数 / 平均分 / 最高最低 / 分数段 / 及格率 / 各题正确率 / 逐生得分）
+    risk: R0
+    method: GET
+    path: /api/exams/{id}/results
+    required: [id]
+    response_hint: data.exam 含 examTitle / totalScore / studentCount / average / max / min / passRate / distribution / questionStats[] / students[]；students[] 每项有 studentId / rawScore / percent / status / attemptNumber / submittedAt
+
+

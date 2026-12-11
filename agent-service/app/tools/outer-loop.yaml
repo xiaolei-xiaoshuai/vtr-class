@@ -1,0 +1,104 @@
+agent: outer-builder
+
+# 外循环（Outer Loop）本地工具：跨回合、逐项迭代的工作流任务。
+# 这些工具不走 HTTP：状态存在 agent 自己的 SQLite（outer_task / outer_item / outer_round），
+# 由 app/outer_loop.py 本地执行。path 仅为 ToolSpec 占位，不会被 call_tool 使用。
+tools:
+  - name: outer.task_start
+    description: 开始一个外循环任务（通用工作流框架：任何可拆成有序子项、逐项推进的事都能用）
+    risk: R2
+    method: POST
+    path: /local/outer/task/start
+    body: [title, kind, count, items, courseId]
+    required: [title]
+    defaults:
+      kind: GENERIC
+      count: 1
+    response_hint: 返回任务摘要（taskId / 子项列表 / currentIndex）。kind 是自由标签（GENERIC / EXAM_PAPER / LESSON_PLAN / 自定义）；items 可给子项名列表（或顿号/逗号分隔字符串），不给则按 kind 生成默认子项
+
+  - name: outer.task_status
+    description: 查看外循环任务进度（当前项 / 已锁定项 / 各子项状态）
+    risk: R0
+    method: GET
+    path: /local/outer/task/status
+    body: [taskId]
+    response_hint: 任务摘要；不指定 taskId 时取当前用户最近一个 active 任务
+
+  - name: outer.task_pause
+    description: 暂停一个外循环任务
+    risk: R2
+    method: POST
+    path: /local/outer/task/pause
+    body: [taskId]
+
+  - name: outer.task_resume
+    description: 恢复一个已暂停的外循环任务
+    risk: R2
+    method: POST
+    path: /local/outer/task/resume
+    body: [taskId]
+
+  - name: outer.item_search
+    description: 为当前子项收集候选项（通用：题 / 素材 / 方案 / 资料都算），可关联课程从本校题库取
+    risk: R0
+    method: POST
+    path: /local/outer/item/search
+    body: [taskId, seq, keyword, courseId]
+    response_hint: 候选列表[{questionId,title,stem}]；没关联课程时返回提示，不伪造内容
+
+  - name: outer.item_set
+    description: 直接给当前子项设定内容（通用，不依赖题库候选；任何任务都能用）
+    risk: R2
+    method: POST
+    path: /local/outer/item/set
+    body: [taskId, seq, content]
+    required: [content]
+    response_hint: content 是这一项的内容/结果，不要求来自题库候选
+
+  - name: outer.item_import
+    description: 上传题库文档（PDF/DOCX/TXT/MD）导入当前任务关联课程的题库，并作为当前项的候选题
+    risk: R2
+    method: POST
+    path: /local/outer/item/import
+    body: [taskId, seq, sectionId, filePath, fileName, fileType]
+    required: [sectionId]
+    response_hint: filePath / fileName 来自本轮上传的附件；导入后新题直接进候选，返回 imported 数量
+
+  - name: outer.item_pick
+    description: 选中当前子项的一个候选
+    risk: R2
+    method: POST
+    path: /local/outer/item/pick
+    body: [taskId, seq, index]
+    required: [index]
+
+  - name: outer.item_adjust
+    description: 记录人对当前子项的调整意见，迭代轮次 +1
+    risk: R2
+    method: POST
+    path: /local/outer/item/adjust
+    body: [taskId, seq, note]
+    required: [note]
+
+  - name: outer.item_lock
+    description: 锁定当前子项并推进到下一项；全部锁定则任务完成
+    risk: R2
+    method: POST
+    path: /local/outer/item/lock
+    body: [taskId, seq, picked]
+
+  - name: outer.task_publish
+    description: 把已完成任务的锁定项组装成一场考试草稿（走确认卡，不自动发布给学生）
+    risk: R2
+    method: POST
+    path: /local/outer/task/publish
+    body: [taskId, title]
+    response_hint: 返回新考试 id；只有题目型锁定项（带 questionId）会被组卷，纯文本项会跳过并在回复里说明
+
+  - name: outer.item_go
+    description: 回头改指定序号的子项（不改动其他已锁定项）
+    risk: R2
+    method: POST
+    path: /local/outer/item/go
+    body: [taskId, seq]
+    required: [seq]

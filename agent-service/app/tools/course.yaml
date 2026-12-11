@@ -1,0 +1,132 @@
+agent: course-builder
+
+tools:
+  - name: course.list
+    description: 查看当前账号可见的课程列表（默认只看 ACTIVE；想含已归档说「我管理的课程」走 course.manage_list）
+    risk: R0
+    method: GET
+    path: /api/courses
+    response_hint: 数组，字段 id / courseName / semester / courseCode
+
+  - name: course.create
+    description: 新建一门课程（写操作，必须确认）
+    risk: R2
+    method: POST
+    path: /api/courses
+    body: [schoolId, courseName, semester, courseCategory, teachingDepartment, description, credits, assessmentMethod]
+    required: [courseName]
+    defaults:
+      schoolId: 1
+      semester: 2026-2027-1
+      courseCategory: 专业课
+
+  - name: courseware.list
+    description: 查看某门课程的课件列表
+    risk: R0
+    method: GET
+    path: /api/courseware/list
+    query: [courseId]
+
+  - name: courseware.download_link
+    description: 获取某条课件的原文件短时下载链接（5 分钟有效；返回可直接点击的下载 URL；只读）
+    risk: R0
+    method: GET
+    path: /api/courseware/{id}/download-link
+    required: [id]
+    response_hint: 对象，字段 coursewareId / fileName / url（带 token 的签名下载链接）/ expiresInSeconds；url 是浏览器可直接打开的后端绝对路径，必须用 site:site 语法输出为 Markdown 链接；无权用户会 404
+
+  - name: courseware.create
+    description: 在某门课程下新建一条课件记录（写操作，必须确认；实际文件需先上传到 /api/upload/courseware 拿 fileUrl）
+    risk: R2
+    method: POST
+    path: /api/courseware
+    body: [courseId, title, fileUrl, fileName, fileType, fileSize, resourceType, visibility, targetAudience, description]
+    required: [courseId, title, fileUrl, fileName, fileType, fileSize, resourceType, visibility, targetAudience]
+    defaults:
+      resourceType: teaching-courseware
+      visibility: COURSE
+      targetAudience: ALL
+      fileSize: 1024
+
+  - name: courseware.upload
+    description: 上传课件文件（multipart），返回 fileUrl，供 courseware.create 使用
+    risk: R2
+    method: POST
+    path: /api/upload/courseware
+    multipart: true
+    body: [file]
+    required: [file]
+
+  - name: course.detail
+    description: 查看某门课程的详情
+    risk: R0
+    method: GET
+    path: /api/courses/{courseId}
+  - name: chapter.list
+    description: 查看某门课程的章节
+    risk: R0
+    method: GET
+    path: /api/courses/{courseId}/chapters
+
+  - name: course.sections
+    description: 查看某门课程的全部小节（章节测验 / 题库导入需要真实 sectionId）
+    risk: R0
+    method: GET
+    path: /api/courses/{id}/sections
+    required: [id]
+    response_hint: 数组，字段 id / courseId / chapterId / title / sortOrder / status
+
+  - name: chapter.create
+    description: 在某门课程下新建章节（写操作，必须确认）
+    risk: R2
+    method: POST
+    path: /api/courses/{courseId}/chapters
+    body: [title, subtitle, description, sortOrder]
+    required: [courseId, title]
+
+  - name: courseware.delete
+    description: 删除课件（破坏性操作，R3 两次确认 + 输入标题）
+    risk: R3
+    method: DELETE
+    path: /api/courseware/{id}
+    required: [id]
+
+# ---------------------------------------------------------------------------
+# 课程归档 / 恢复：教师可自己归档（学生端不再显示），也可恢复。
+# 归档后 /api/courses 列表看不到它，恢复要先从 /api/courses/manage?status=ARCHIVED 找到。
+# ---------------------------------------------------------------------------
+  - name: course.archive
+    description: 归档一门课程（归档后学生看不到，可恢复）
+    risk: R2
+    method: POST
+    path: /api/courses/{courseId}/archive
+    required: [courseId]
+    response_hint: 无返回值；归档后默认课程列表（ACTIVE）里看不到它；回读 course.list 确认
+
+  - name: course.restore
+    description: 恢复一门已归档的课程（恢复后学生重新可见）
+    risk: R2
+    method: POST
+    path: /api/courses/{courseId}/restore
+    required: [courseId]
+    response_hint: 无返回值；只有 ARCHIVED 状态的课程能恢复；回读 course.list 确认
+
+  - name: course.manage_list
+    description: 查看我管理的课程（含已归档；可按名称关键字 / 状态过滤）
+    risk: R0
+    method: GET
+    path: /api/courses/manage
+    query: [keyword, status]
+    response_hint: 数组，字段 id / courseName / status（ACTIVE / ARCHIVED）/ semester
+
+# ---------------------------------------------------------------------------
+# 内部工具：只给"失败回滚"用，不进路由、不出现在工具清单里。
+# 和 courseware.delete 一样是破坏性操作，但补偿是用户已经确认过的整批动作的一部分。
+# ---------------------------------------------------------------------------
+  - name: chapter.archive
+    description: 归档章节（内部工具：回滚建章用）
+    internal: true
+    risk: R3
+    method: POST
+    path: /api/courses/{courseId}/chapters/{chapterId}/archive
+    required: [courseId, chapterId]

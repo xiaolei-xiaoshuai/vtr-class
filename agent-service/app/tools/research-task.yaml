@@ -1,0 +1,65 @@
+agent: research-builder
+
+# 教研任务域：VTR 教研任务（/api/research-tasks）。
+# 写操作全部 TEACHER 够用（后端 @PreAuthorize hasAnyRole TEACHER/ADMIN/SUPER_ADMIN）；
+# 「审核提交」还要课程组负责人（requireManageableCourse），所以评审失败时要如实说明权限。
+tools:
+  - name: research.create
+    description: 在某门课组下创建一个教研任务（任务标题 + 描述 + 类型必填；截止时间 / 关联活动可选）
+    risk: R2
+    method: POST
+    path: /api/research-tasks
+    body: [courseId, title, description, type, dueAt, activityId]
+    required: [courseId, title, description, type]
+    response_hint: 返回新任务 ID。courseId 是课程组 id（先用 course.list 查到，别猜）；type 是任务类型（如 LECTURE / WORKSHOP / RESEARCH）；activityId 是教研活动 id（可选，须是已通过审核的有效活动）
+
+  - name: research.claim
+    description: 认领某个教研任务（当前教师作为贡献者加入；同一人重复认领会幂等）
+    risk: R2
+    method: POST
+    path: /api/research-tasks/{id}/claim
+    required: [id]
+    response_hint: 无返回值；认领后你才能给该任务提交成果。id 是教研任务 id（先用 research.list 查到，别猜）
+
+  - name: research.submit
+    description: 给某个教研任务提交成果（先认领过；可附带一个课程资源 id）
+    risk: R2
+    method: POST
+    path: /api/research-tasks/{id}/submissions
+    body: [content, resourceId]
+    required: [id, content]
+    response_hint: 无返回值；成果进入 SUBMITTED 状态等课程组负责人审核。id 是教研任务 id；content 是成果内容；resourceId 是课程资源 id（可选）
+
+  - name: research.archive
+    description: 归档一个教研任务（任务不再开放认领 / 提交；需课程组负责人）
+    risk: R3
+    method: POST
+    path: /api/research-tasks/{id}/archive
+    required: [id]
+    response_hint: 无返回值；归档后任务状态变 ARCHIVED。R3 两次确认 + 输入任务名；id 是教研任务 id（先用 research.list 查到，别猜）
+
+  - name: research.list
+    description: 查看某门课组下的教研任务列表
+    risk: R0
+    method: GET
+    path: /api/research-tasks
+    query: [courseId]
+    required: [courseId]
+    response_hint: 数组，字段 id / title / type / status（PUBLISHED / ARCHIVED）/ dueAt / course / activity；用于把「任务名」解析成 id，别猜 id
+
+  - name: research.submissions
+    description: 查看某个教研任务下的成果 / 提交记录（只读）
+    risk: R0
+    method: GET
+    path: /api/research-tasks/{id}/submissions
+    required: [id]
+    response_hint: 数组，字段 id / contributorId / status / content / submittedAt / reviewedAt / reviewComment。状态：CLAIMED（已认领未提交）/ SUBMITTED（待评审）/ APPROVED（已通过）/ RETURNED（已退回）。id 是教研任务 id（先用 research.list 查到，别猜）。
+
+  - name: research.review_result
+    description: 评审某个教研任务下的一条成果（通过 / 退回；需课程组负责人）
+    risk: R2
+    method: POST
+    path: /api/research-tasks/{id}/submissions/{contributionId}/review
+    body: [approved, comment]
+    required: [id, contributionId, approved]
+    response_hint: 无返回值。approved=true → APPROVED（通过），false → RETURNED（退回）；comment 可选。id 是教研任务 id；contributionId 是成果 id（先用 research.submissions 查到，别猜）。

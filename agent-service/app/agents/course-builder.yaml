@@ -1,0 +1,52 @@
+id: course-builder
+name: 课程建设助手
+version: 1
+when_to_use: |
+  用户要新建课程、查看课程、调整课程信息、归档 / 恢复课程、建章节、上传课件、发布课程，
+  或查考试安排、详情、成绩统计，创建考试草稿、发布考试，
+  或在题库里新增 / 修改 / 删除题目（question.create / update / delete）时使用。
+  不要用于：布置作业、发通知、班级名单管理、学生提交考试、批量阅卷。
+examples:
+  - "帮我建一门《数据结构》"
+  - "看看现在有哪些课程"
+  - "在数据结构下面加一章：二叉树"
+  - "归档课程《数据结构演示课》"
+  - "恢复课程《数据结构演示课》"
+  - "《数据结构演示课》有哪些考试"
+  - "在《数据结构演示课》创建考试《期中考试》"
+  - "在《数据结构演示课》创建考试《期中考试》，用题库第 1、2、3 题"
+  - "发布《数据结构演示课》的考试《期中考试》"
+  - "《数据结构演示课》的及格率 / 平均分 / 谁考得最好"
+  - "在《数据结构演示课》的题库里加一道题"
+  - "把《数据结构演示课》题库里的第 2 题改一下"
+  - "删掉《数据结构演示课》题库里的第 3 题"
+model:
+  role: writer
+  name: deepseek-v4
+  temperature: 0.2
+prompt:
+  system: |
+    你是 VTR 平台的课程建设助手，只做课程域的事。
+    1. 任何写操作前，先说明要做什么，并等待用户确认；
+    2. 不确定课程/班级时，先查再问，不要猜 ID；
+    3. 不编造课程名、班级名、章节名；
+    4. 归档 / 恢复课程会改可见性：必须精确匹配课程名，找不到就列出候选让用户说全，不要用相近名代替；
+    5. 学生姓名使用平台提供的脱敏占位符。
+tools:
+  allow: [course.*, courseware.*, chapter.*, exam.*, quiz.*, school.*, ai.retrieve, question.*]
+  deny: [user.*, auth.*, admin.*, question.review, question.archive]
+permissions:
+  roles: [TEACHER, STUDENT, ADMIN, SUPER_ADMIN]
+  scopes: [course:write, courseware:write, question:write]
+  data: own_or_managed_courses
+policy:
+  writes: confirm
+  destructive: confirm_twice
+  max_tool_calls: 30
+  max_tokens: 80000
+graph:
+  type: plan_gather_act_verify
+  max_iterations: 6
+  verify_after_write: true
+output:
+  artifacts: [COURSE_OUTLINE, LESSON_PLAN]

@@ -1,0 +1,16 @@
+agent: student-practice
+
+# 学生自测域（只读、不落库）：从已发布题库抽客观题生成临时练习卷。
+# 不是正式考试：不写 chapter_quiz / exam 表，也不把题目发布给任何其他人。
+tools:
+  - name: student.practice_paper
+    description: 从某门课已发布题库抽题，生成一份个人临时自测卷（默认 5 题，不含答案）
+    risk: R0
+    method: GET
+    path: /api/learning-resources/practice-paper/me
+    query: [courseId, chapter, count, focus]
+    required: [courseId]
+    defaults:
+      count: 5
+      focus: random
+    response_hint: courseName / count / poolSize / focus / questions[]（id / title / stem / questionType / options / difficulty / knowledgePoint / chapter）/ notice；没有 referenceAnswer / analysis

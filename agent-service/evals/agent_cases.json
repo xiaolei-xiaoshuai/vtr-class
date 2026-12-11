@@ -1,0 +1,376 @@
+{
+  "note": "Planner 级评测语料（app/eval/agent_eval.py 消费）。期望值以规则 Planner（app/routing/router.route）的当前行为为准，覆盖跨课跨域多写、只读批、DAG、动态扇出、澄清反问、单写、help 等任务类别。只读/不写、可进 CI。",
+  "cases": [
+    {
+      "id": "course-create-single",
+      "input": "帮我建一门《数据结构》",
+      "expect": {
+        "kind": "action",
+        "firstTool": "course.create",
+        "agent": "course-builder"
+      }
+    },
+    {
+      "id": "course-list",
+      "input": "现在有哪些课程",
+      "expect": {
+        "kind": "action",
+        "firstTool": "course.list",
+        "agent": "course-builder"
+      }
+    },
+    {
+      "id": "course-detail",
+      "input": "把《数据结构》的详情看一下",
+      "expect": {
+        "kind": "action",
+        "firstTool": "course.detail",
+        "agent": "course-builder"
+      }
+    },
+    {
+      "id": "chapter-create",
+      "input": "在《数据结构》下面加一章：二叉树",
+      "expect": {
+        "kind": "action",
+        "firstTool": "chapter.create",
+        "agent": "course-builder"
+      }
+    },
+    {
+      "id": "courseware-create",
+      "input": "在《数据结构》下加课件《第1章讲义.pdf》",
+      "expect": {
+        "kind": "action",
+        "firstTool": "courseware.create",
+        "agent": "course-builder"
+      }
+    },
+    {
+      "id": "read-batch",
+      "input": "看看《操作系统原理》的章节和课件",
+      "expect": {
+        "kind": "action",
+        "firstTool": "chapter.list",
+        "agent": "course-builder",
+        "toolsSequence": [
+          "chapter.list",
+          "courseware.list"
+        ]
+      }
+    },
+    {
+      "id": "read-batch-plain",
+      "input": "看看操作系统原理这门课的章节和课件",
+      "expect": {
+        "kind": "action",
+        "firstTool": "chapter.list",
+        "agent": "course-builder",
+        "toolsSequence": [
+          "chapter.list",
+          "courseware.list"
+        ]
+      }
+    },
+    {
+      "id": "dag-three-parts",
+      "input": "把《操作系统原理》的详情、章节、课件都拉一遍，汇总给我",
+      "expect": {
+        "kind": "action",
+        "firstTool": "course.detail",
+        "agent": "course-builder"
+      }
+    },
+    {
+      "id": "dag-no-marks",
+      "input": "把操作系统原理的详情和章节一起看",
+      "expect": {
+        "kind": "action",
+        "firstTool": "course.detail",
+        "agent": "course-builder"
+      }
+    },
+    {
+      "id": "fanout-all-courses",
+      "input": "把所有课程的章节都数一下，汇总给我",
+      "expect": {
+        "kind": "action",
+        "firstTool": "course.list",
+        "agent": "course-builder"
+      }
+    },
+    {
+      "id": "fanout-two-parts",
+      "input": "每门课的章节和课件都统计一下",
+      "expect": {
+        "kind": "action",
+        "firstTool": "course.list",
+        "agent": "course-builder"
+      }
+    },
+    {
+      "id": "multi-write-course-chapter-assignment",
+      "input": "帮我建一门《量子力学》，加两章：绪论、波函数，再给高一(2)班布置作业《实验一》，下周五截止",
+      "expect": {
+        "kind": "action",
+        "firstTool": "course.create",
+        "agent": "course-builder",
+        "toolsSequence": [
+          "course.create",
+          "chapter.create",
+          "chapter.create",
+          "assignment.create"
+        ]
+      }
+    },
+    {
+      "id": "multi-write-course-assignment",
+      "input": "帮我建一门《操作系统》，再在操作系统下加一章：进程管理，布置作业《实验零》，2026-12-01 23:59截止",
+      "expect": {
+        "kind": "action",
+        "firstTool": "course.create",
+        "agent": "course-builder",
+        "toolsSequence": [
+          "course.create",
+          "chapter.create",
+          "assignment.create"
+        ]
+      }
+    },
+    {
+      "id": "class-list",
+      "input": "我有哪些教学班",
+      "expect": {
+        "kind": "action",
+        "firstTool": "class.list",
+        "agent": "class-builder"
+      }
+    },
+    {
+      "id": "class-students",
+      "input": "数据结构演示课那个班的学生名单",
+      "expect": {
+        "kind": "action",
+        "firstTool": "class.students",
+        "agent": "class-builder"
+      }
+    },
+    {
+      "id": "student-list",
+      "input": "我有多少学生",
+      "expect": {
+        "kind": "action",
+        "firstTool": "student.list",
+        "agent": "class-builder"
+      }
+    },
+    {
+      "id": "notice-list",
+      "input": "看看学校的公告",
+      "expect": {
+        "kind": "action",
+        "firstTool": "notice.list",
+        "agent": "class-builder"
+      }
+    },
+    {
+      "id": "notification-unread",
+      "input": "我有哪些没读的通知",
+      "expect": {
+        "kind": "action",
+        "firstTool": "notification.list",
+        "agent": "class-builder"
+      }
+    },
+    {
+      "id": "exam-list",
+      "input": "《数据结构演示课》有哪些考试",
+      "expect": {
+        "kind": "action",
+        "firstTool": "exam.list",
+        "agent": "course-builder"
+      }
+    },
+    {
+      "id": "assignment-list",
+      "input": "我布置了哪些作业",
+      "expect": {
+        "kind": "action",
+        "firstTool": "assignment.list",
+        "agent": "assignment-builder"
+      }
+    },
+    {
+      "id": "assignment-create",
+      "input": "在《数据结构演示课》的 1 班布置作业《实验一》，下周五截止",
+      "expect": {
+        "kind": "action",
+        "firstTool": "assignment.create",
+        "agent": "assignment-builder"
+      }
+    },
+    {
+      "id": "workbench-class-list",
+      "input": "我在工作台有哪些班",
+      "expect": {
+        "kind": "action",
+        "firstTool": "workbench.class_list",
+        "agent": "workbench-builder"
+      }
+    },
+    {
+      "id": "workbench-class-create",
+      "input": "在工作台建一个班叫高一(3)班",
+      "expect": {
+        "kind": "action",
+        "firstTool": "workbench.class_create",
+        "agent": "workbench-builder"
+      }
+    },
+    {
+      "id": "workbench-student-add",
+      "input": "给工作台的高一(3)班加个学生叫李雷",
+      "expect": {
+        "kind": "action",
+        "firstTool": "workbench.student_add",
+        "agent": "workbench-builder"
+      }
+    },
+    {
+      "id": "workbench-student-remove",
+      "input": "把工作台高一(3)班的学生李雷移除",
+      "expect": {
+        "kind": "action",
+        "firstTool": "workbench.student_remove",
+        "agent": "workbench-builder"
+      }
+    },
+    {
+      "id": "workbench-student-list",
+      "input": "看看高一(3)班有多少学生",
+      "expect": {
+        "kind": "action",
+        "firstTool": "workbench.student_list",
+        "agent": "workbench-builder"
+      }
+    },
+    {
+      "id": "workbench-rename",
+      "input": "把工作台的高一(3)班改名为高一(4)班",
+      "expect": {
+        "kind": "action",
+        "firstTool": "workbench.class_rename",
+        "agent": "workbench-builder"
+      }
+    },
+    {
+      "id": "wb-lesson-plan",
+      "input": "帮我写《数据结构演示课》的教案",
+      "expect": {
+        "kind": "action",
+        "firstTool": "workbench.lesson_plan",
+        "agent": "workbench-builder"
+      }
+    },
+    {
+      "id": "wb-ppt-outline",
+      "input": "帮我出一份《数据结构演示课》的课件大纲",
+      "expect": {
+        "kind": "action",
+        "firstTool": "workbench.ppt_outline",
+        "agent": "workbench-builder"
+      }
+    },
+    {
+      "id": "ai-list",
+      "input": "《数据结构演示课》下有哪些 AI 产物",
+      "expect": {
+        "kind": "action",
+        "firstTool": "ai.list",
+        "agent": "workbench-builder"
+      }
+    },
+    {
+      "id": "ai-retrieve",
+      "input": "检索《数据结构演示课》里关于二叉树的讲解",
+      "expect": {
+        "kind": "action",
+        "firstTool": "ai.retrieve",
+        "agent": "workbench-builder"
+      }
+    },
+    {
+      "id": "forum-list",
+      "input": "论坛里有哪些帖子",
+      "expect": {
+        "kind": "action",
+        "firstTool": "forum.list_posts",
+        "agent": "forum-builder"
+      }
+    },
+    {
+      "id": "forum-create",
+      "input": "在论坛发帖《第一次教研活动复盘》：这次公开课整体节奏不错",
+      "expect": {
+        "kind": "action",
+        "firstTool": "forum.create_post",
+        "agent": "forum-builder"
+      }
+    },
+    {
+      "id": "ai-resource-list",
+      "input": "《数据结构演示课》有哪些课程资源",
+      "expect": {
+        "kind": "action",
+        "firstTool": "ai-resource.list",
+        "agent": "forum-builder"
+      }
+    },
+    {
+      "id": "ai-resource-upload",
+      "input": "把《数据结构讲义.pdf》上传到《数据结构演示课》的课程资源",
+      "expect": {
+        "kind": "action",
+        "firstTool": "ai-resource.upload",
+        "agent": "forum-builder"
+      }
+    },
+    {
+      "id": "clarify-miss-course",
+      "input": "把章节的详情和课件都看一下",
+      "expect": {
+        "kind": "clarify",
+        "clarifyContains": "要查哪门课"
+      }
+    },
+    {
+      "id": "clarify-miss-deadline",
+      "input": "在《数据结构》下布置作业《实验一》",
+      "expect": {
+        "kind": "clarify",
+        "clarifyContains": "截止时间"
+      }
+    },
+    {
+      "id": "clarify-miss-class-name",
+      "input": "把章节加到哪门课",
+      "expect": {
+        "kind": "clarify"
+      }
+    },
+    {
+      "id": "help-empty",
+      "input": "",
+      "expect": {
+        "kind": "help"
+      }
+    },
+    {
+      "id": "help-offdomain",
+      "input": "今天天气怎么样",
+      "expect": {
+        "kind": "help"
+      }
+    }
+  ]
+}

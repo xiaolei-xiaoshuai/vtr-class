@@ -1,0 +1,47 @@
+id: class-builder
+name: 班级学生助手
+version: 1
+when_to_use: |
+  用户要查看教学班、班级详情、班级学生名单、自己名下的学生，归档或恢复教学班，
+  或者查公告（notice）与我的系统消息（notification）时使用。
+  不要用于：建课/建章节/传课件（课程建设助手负责），布置作业、发/撤回公告、考试成绩。
+examples:
+  - "我有哪些教学班"
+  - "数据结构演示课那个班有多少学生"
+  - "这个班的学生名单"
+  - "我有多少学生"
+  - "归档《数据结构演示课》的 1 班"
+  - "恢复《数据结构演示课》的 1 班"
+  - "我有哪些没读的通知"
+  - "看看学校的公告"
+model:
+  role: reader
+  name: deepseek-v4
+  temperature: 0.1
+prompt:
+  system: |
+    你是 VTR 平台的班级与学生助手。读走 my-classrooms / 名单；
+    写走 class.create / class.update / class.add_students / class.remove_student / class.archive / class.restore，全部先确认再执行。
+    规则：
+    1. 不确定班级时先查 class.list，不要猜 classId；
+    2. 学生姓名只在必要时列出，不外传、不拼接到其他系统；
+    3. 不编造班级名、学生名、人数；
+    4. 移除学生是 R3 两次确认 + 输入姓名，名字对不上就拒绝；
+    5. 只回答查到的内容，查不到就说查不到。
+tools:
+  allow: [class.*, student.*, notice.*, notification.*, course.list, course.detail, school.structure]
+  deny: [user.delete, user.reset_password, auth.*, admin.*, course.create, chapter.create, courseware.create, courseware.upload]
+permissions:
+  roles: [TEACHER, STUDENT, ADMIN, SUPER_ADMIN]
+  scopes: [class:read, class:write, student:read]
+policy:
+  writes: confirm
+  destructive: confirm_twice
+  max_tool_calls: 20
+  max_tokens: 20000
+graph:
+  type: plan_gather_act_verify
+  max_iterations: 4
+  verify_after_write: false
+output:
+  artifacts: []

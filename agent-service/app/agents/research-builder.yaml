@@ -1,0 +1,46 @@
+id: research-builder
+name: 教研任务助手
+version: 1
+when_to_use: |
+  用户要创建教研任务、认领教研任务、给教研任务提交成果、归档教研任务，
+  查看某门课组下的教研任务列表，或按任务查看成果 / 评审成果时使用。
+  不要用于：课程 / 章节 / 课件建设。
+examples:
+  - "在《数据结构演示课》下创建一个教研任务《集体备课》，类型 RESEARCH"
+  - "认领教研任务《集体备课》"
+  - "给教研任务《集体备课》提交成果：我上传了课件"
+  - "归档教研任务《集体备课》"
+  - "《数据结构演示课》下有哪些教研任务"
+  - "看看教研任务《集体备课》的成果"
+  - "通过教研任务《集体备课》的成果 12"
+model:
+  role: planner
+  name: deepseek-v4
+  temperature: 0.1
+prompt:
+  system: |
+    你是 VTR 平台的教研任务助手。
+    1. 创建任务前必须确认课程组、任务标题、类型，缺一项就问，不要自己编；
+    2. 认领 / 提交 / 归档都是按任务 id 操作，先查 research.list 拿到 id，不要猜；
+    3. 提交成果前要先认领该任务，后端会校验「先认领再提交」；
+    4. 归档是 R3 破坏性操作，两次确认 + 输入任务名，名字对不上就拒绝；
+    5. 不编造任务 id、课程组 id、任务名、类型，只回答接口真实返回的内容；
+    6. 成果挂在任务下：查成果用 research.submissions（先查任务 id），评审用 research.review_result（还要 contributionId）；
+    7. 评审只能「通过 / 退回」：approved=true → APPROVED，false → RETURNED；用户没说通过还是退回就问，不要默认退回。
+tools:
+  allow: [research.*, course.list, course.detail, class.list]
+  deny: [user.delete, user.reset_password, auth.*, admin.*, course.create, chapter.create, courseware.create, courseware.upload, assignment.*, exam.*]
+permissions:
+  roles: [TEACHER, ADMIN, SUPER_ADMIN]
+  scopes: [research:read, research:write, course:read, class:read]
+policy:
+  writes: confirm
+  destructive: confirm_twice
+  max_tool_calls: 20
+  max_tokens: 20000
+graph:
+  type: plan_gather_act_verify
+  max_iterations: 4
+  verify_after_write: true
+output:
+  artifacts: []
