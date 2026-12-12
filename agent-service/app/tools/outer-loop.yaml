@@ -9,7 +9,7 @@ tools:
     risk: R2
     method: POST
     path: /local/outer/task/start
-    body: [title, kind, count, items, courseId]
+    body: [title, kind, count, items, courseId, mode, strategy]
     required: [title]
     defaults:
       kind: GENERIC
@@ -94,6 +94,31 @@ tools:
     path: /local/outer/task/publish
     body: [taskId, title]
     response_hint: 返回新考试 id；只有题目型锁定项（带 questionId）会被组卷，纯文本项会跳过并在回复里说明
+
+  - name: outer.task_generate
+    description: 模式 A - 按全局策略一次性生成所有子项内容（大模型按目标/策略自己思考，不逐项问）
+    risk: R1
+    method: POST
+    path: /local/outer/task/generate
+    body: [taskId, strategy]
+    response_hint: 返回 version 与每项生成结果；生成后给人看，收意见用 outer.task_revise
+
+  - name: outer.task_revise
+    description: 模式 A - 按用户意见整体重做或局部修改（意见+当前结果+策略交给大模型自己思考）
+    risk: R1
+    method: POST
+    path: /local/outer/task/revise
+    body: [taskId, feedback, seq]
+    required: [feedback]
+    response_hint: feedback 是用户的意见（可指定「第 N 项」局部改）；返回新 version 与结果
+
+  - name: outer.task_review
+    description: 模式 A - 生成给人看的完整快照（全卷 / PPT 全貌），供用户看完提意见
+    risk: R0
+    method: GET
+    path: /local/outer/task/review
+    body: [taskId]
+    response_hint: 返回 version、title、items 每项 generated/content，作为审阅视图
 
   - name: outer.item_go
     description: 回头改指定序号的子项（不改动其他已锁定项）

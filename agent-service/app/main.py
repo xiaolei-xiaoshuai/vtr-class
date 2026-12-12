@@ -1140,6 +1140,67 @@ def auto_speak_tick_result(authorization: str | None = Header(default=None)):
     return autospeak.tick_result()
 
 
+@app.get("/api/agent/outer/recent")
+def outer_recent(authorization: str | None = Header(default=None)):
+    token = _require_token(authorization)
+    owner = _user_key(token)
+    task = store.active_outer_task(owner)
+    if task is None:
+        return {"board": None}
+    from app import outer_loop
+
+    board = outer_loop.execute(
+        "outer.task_review", {"taskId": str(task["taskId"])},
+        {"user_id": owner, "session_id": str(task.get("sessionId") or "")},
+    )
+    return {"board": board}
+
+
+@app.get("/api/agent/outer/board")
+def outer_board(taskId: str, authorization: str | None = Header(default=None)):
+    """外循环工作台：返回任务面板快照（子项 + 生成结果 + 版本）。"""
+    token = _require_token(authorization)
+    owner = _user_key(token)
+    task = store.get_outer_task(taskId, owner)
+    if task is None:
+        raise HTTPException(status_code=404, detail="外循环任务不存在，或不是你的")
+    from app import outer_loop
+
+    board = outer_loop.execute(
+        "outer.task_review", {"taskId": taskId},
+        {"user_id": owner, "session_id": task.get("sessionId", "")},
+    )
+    return {"board": board}
+
+
+@app.post("/api/agent/outer/action")
+def outer_action(body: dict[str, Any], authorization: str | None = Header(default=None)):
+    """外循环工作台动作：generate / revise。"""
+    token = _require_token(authorization)
+    owner = _user_key(token)
+    from app import outer_loop
+
+    action = str(body.get("action") or "")
+    tool = "outer.task_generate" if action == "generate" else "outer.task_revise" if action == "revise" else ""
+    if not tool:
+        raise HTTPException(status_code=400, detail="未知的外循环动作")
+    # 本地模型生成较慢：后台执行，立即返回；前端轮询 board 看结果
+    import threading
+
+    args = {k: v for k, v in body.items() if k != "action"}
+    state = {"user_id": owner, "session_id": str(body.get("sessionId") or ""), "token": token}
+
+    def work() -> None:
+        try:
+            outer_loop.execute(tool, args, state)
+        except Exception as exc:  # noqa: BLE001
+            import logging
+            logging.getLogger("app.outer").exception("外循环后台动作失败: %s", exc)
+
+    threading.Thread(target=work, daemon=True, name="outer-action").start()
+    return {"started": True, "taskId": str(body.get("taskId") or "")}
+
+
 @app.get("/api/agent/sessions")
 def agent_sessions(authorization: str | None = Header(default=None), limit: int = 50):
     """老接口兼容：会话列表（sessionId 与 groupId 同值）。"""

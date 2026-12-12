@@ -5231,3 +5231,32 @@ owner 截图反馈：连续三轮「做一个安全与消防的课件」→ 机�
 
 测试数据：课程 21 已归档（列表不可见），测试会话已删除。
 回归：1292 passed / 路由 225/225。
+
+---
+
+## §93 外循环 v2 实现与真机演示（2026-12-12，分支 feature/outer-loop-v2）
+
+owner 要求按方案直接实现（三启动方式都用；模式 A 意见可选、弹窗自动弹出），并用 EGO 浏览器演示。
+
+### 93.1 实现（提交 `ba3a513`）
+
+- **数据层**：`outer_task` 加 `mode`(BATCH/STEP)/`strategy`/`current_version`；`outer_item` 加 `version`/`generated`/`review_snapshot`/`feedback_count`；新增 `set_outer_generated` / `bump_outer_version` / `get_outer_item`。
+- **工具**：新增 `outer.task_generate`（一次性按策略生成所有子项）、`outer.task_revise`（按用户意见整体/局部改）、`outer.task_review`（给人看的快照），`outer.task_start` 支持 mode/strategy。
+- **路由**：`/loop <目标> [--mode=batch|step] [--items=] [--n=] [--ratio=]` 显式启动；自然语言「根据意见改一下 / 第N题换简单点」→ `outer.task_revise`（带域词拦截，不抢题库/作业/考试）。
+- **API**：`GET /api/agent/outer/board`、`/outer/recent`、`POST /outer/action`（generate/revise 异步后台执行，立即返回，前端轮询）。
+- **前端弹窗**：`/agent` 侧栏 ↻ 打开外循环工作台；创建外循环任务时自动弹窗；布局 = 子项列表 + 结果预览 + 底部固定「你的意见」区（快捷选择 + 自由输入）；模式 A 显示全局策略输入与「按策略生成」。
+
+### 93.2 真机演示（EGO，完整跑通）
+
+1. `/loop 出一套《数据库》小测 --mode=batch --n=3` → 确认卡 → 弹窗自动打开（模式「批处理生成」、3 子项）
+2. 「按策略生成」→ 异步生成，board 版本 0→1，结果预览显示完整小测题目
+3. 意见区输入「第 1 题换成更基础的，其余保留」→ 提交 → 版本 1→2，结果按意见修改
+4. 侧栏 ↻ 可随时重新打开最近任务的工作台
+
+截图：`docs/screenshots/loopv2-*.png`（临时目录副本）。
+
+### 93.3 验证
+
+- 1292 passed / 路由 225/225 / 前端 build 通过。
+- 修复过程发现并解决：`/loop` 参数被 normalize_args 丢弃（补 body 声明）、`_batch_task` 的 task 未绑定、board 的 items 被 _task_summary 覆盖、异步超时导致前端不刷新、预览字段名不匹配（content vs generated）。
+- 演示数据：任务「出一套《数据库》小测」（v2）保留，可继续体验；如不需要可归档。

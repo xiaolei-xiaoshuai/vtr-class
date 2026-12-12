@@ -6647,6 +6647,40 @@ def extract_bot_delegate_request(text: str) -> dict[str, Any] | None:
 
 def route(message: str, attachment_names: list[str] | None = None, role: str | None = None) -> dict[str, Any]:
     text = (message or "").strip()
+
+    # /loop 显式启动外循环：/loop <目标> [--mode=batch|step] [--items=...] [--n=N] [--ratio=...]
+    if text.startswith("/loop"):
+        rest = text[5:].strip()
+        mode = "STEP"
+        m = re.search(r"--mode\s*=\s*(batch|step)", rest, re.I)
+        if m:
+            mode = "BATCH" if m.group(1).lower() == "batch" else "STEP"
+        items: list[str] = []
+        m = re.search(r"--items\s*=\s*(.+)", rest)
+        if m:
+            items = [x.strip() for x in re.split(r"[,，、;；]", m.group(1)) if x.strip()]
+        strategy_parts: list[str] = []
+        for flag in ("--ratio", "--n", "--course"):
+            m = re.search(rf"{flag}\s*=\s*(\S+)", rest)
+            if m:
+                strategy_parts.append(f"{flag}: {m.group(1)}")
+        title = re.sub(r"--\w+\s*=\s*\S+", "", rest).strip() or "外循环任务"
+        args: dict[str, Any] = {"title": title, "mode": mode}
+        if items:
+            args["items"] = items
+        m = re.search(r"--n\s*=\s*(\d+)", rest)
+        if m:
+            args["count"] = int(m.group(1))
+        if strategy_parts:
+            args["strategy"] = "；".join(strategy_parts)
+        return {
+            "kind": "action",
+            "agent": "outer-builder",
+            "tool": "outer.task_start",
+            "args": args,
+            "confidence": 0.95,
+            "reason": f"/loop 启动外循环（{mode}）",
+        }
     # @mention 是「寻址」，不是意图内容。群聊里「@教学 找一道题」的 @ 前缀
     # 会让外循环 / 题库等正则失配，这里统一剥掉再识别（mention 本身由 main.py 处理）。
     text = re.sub(r"[@＠][^\s@＠]{1,30}\s*", "", text).strip()
@@ -6686,6 +6720,26 @@ def route(message: str, attachment_names: list[str] | None = None, role: str | N
             },
             "confidence": 0.86,
             "reason": "生成课件内容（课件大纲）",
+        }
+
+    # 外循环反馈修改：用户看完结果后提意见（「根据意见改一下刚才的卷子」「第3题换简单点」）
+    # 域词拦截：题库/作业/考试里的「改第 2 题」归各自领域，不是外循环反馈
+    _outer_feedback_domainblock = ("题库", "作业", "考试", "测验", "公告", "论坛")
+    if not any(w in text for w in _outer_feedback_domainblock) and re.search(
+        r"(根据意见|按意见|改一下刚才|刚才的.{0,8}(改|换|重做)|重新做|重做一份|再出一版|第\s*\d+\s*(题|项).{0,12}(换简单|换难|换一道))",
+        text,
+    ):
+        seq_m = re.search(r"第\s*(\d+)\s*(?:题|项)", text)
+        return {
+            "kind": "action",
+            "agent": "outer-builder",
+            "tool": "outer.task_revise",
+            "args": {
+                "feedback": text,
+                **({"seq": int(seq_m.group(1)) - 1} if seq_m else {}),
+            },
+            "confidence": 0.82,
+            "reason": "外循环：按用户意见修改",
         }
 
     # 外循环（长期任务）：必须在教师域其他规则之前，避免「找一道题」被题库只读抢走

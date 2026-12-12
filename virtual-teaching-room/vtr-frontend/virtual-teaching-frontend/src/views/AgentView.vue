@@ -25,6 +25,11 @@ const sideSearchOpen = ref(false)
 const sideOnlyPending = ref(false)
 const threadsByBot = ref({})
 const activeThreadId = ref('')
+// 外循环 v2 工作台
+const outerBoard = ref(null)
+const outerBoardOpen = ref(false)
+const outerBusy = ref(false)
+const outerFeedback = ref('')
 const createOpen = ref(false)
 const createKind = ref('bot')
 const editingBotId = ref('')
@@ -402,6 +407,58 @@ async function apiSend(method, path, body) {
   return response.json()
 }
 
+async function openRecentOuter() {
+  try {
+    const d = await apiGet('/agent-api/api/agent/outer/recent')
+    if (d.board?.taskId) {
+      outerBoard.value = d.board
+      outerBoardOpen.value = true
+    } else showToast('还没有外循环任务，输入 /loop 开始')
+  } catch (error) { showToast('没有进行中的外循环任务') }
+}
+async function loadOuterBoard() {
+  if (!outerBoard.value?.taskId) return
+  try {
+    const d = await apiGet(`/agent-api/api/agent/outer/board?taskId=${encodeURIComponent(outerBoard.value.taskId)}`)
+    if (d.board) outerBoard.value = d.board
+  } catch (error) { /* 静默 */ }
+}
+async function pollOuterBoard(baseVersion) {
+  for (let i = 0; i < 120; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    const before = outerBoard.value?.version || 0
+    await loadOuterBoard()
+    if ((outerBoard.value?.version || 0) > (baseVersion || before)) return true
+  }
+  return false
+}
+async function outerGenerate() {
+  if (!outerBoard.value?.taskId || outerBusy.value) return
+  outerBusy.value = true
+  const base = outerBoard.value.version || 0
+  try {
+    await apiPost('/agent-api/api/agent/outer/action', {
+      taskId: outerBoard.value.taskId, action: 'generate', strategy: outerBoard.value.strategy || ''
+    })
+    showToast('已提交生成，本地模型处理中…')
+    const done = await pollOuterBoard(base)
+    showToast(done ? '已生成，请查看结果并提意见' : '模型较慢，请稍后刷新查看')
+  } catch (error) { showToast(error?.message || '生成失败') } finally { outerBusy.value = false }
+}
+async function outerSubmitFeedback() {
+  if (!outerBoard.value?.taskId || !outerFeedback.value.trim() || outerBusy.value) return
+  outerBusy.value = true
+  const base = outerBoard.value.version || 0
+  try {
+    await apiPost('/agent-api/api/agent/outer/action', {
+      taskId: outerBoard.value.taskId, action: 'revise', feedback: outerFeedback.value.trim()
+    })
+    outerFeedback.value = ''
+    showToast('已提交修改，本地模型处理中…')
+    const done = await pollOuterBoard(base)
+    showToast(done ? '已按意见修改，请再看结果' : '模型较慢，请稍后刷新查看')
+  } catch (error) { showToast(error?.message || '修改失败') } finally { outerBusy.value = false }
+}
 async function apiGet(path) {
   const response = await fetch(path, {
     headers: { Authorization: `Bearer ${getToken()}` }
@@ -802,6 +859,12 @@ function handleChunk(chunk, target) {
     // P4：产物卡 + 来源卡（workbench.* / ai.list / ai.review / ai.retrieve）
     if (data.ok && data.data && typeof data.data === 'object') {
       const d = data.data
+      // 外循环任务创建/生成/修改 → 自动打开工作台弹窗
+      if (d.taskId && (d.created || d.generated || d.version) && (data.tool || '').startsWith('outer.')) {
+        outerBoard.value = { taskId: d.taskId, title: d.title || '外循环任务', mode: d.mode || 'STEP', strategy: d.strategy || '', items: d.items || [], version: d.version || 0 }
+        outerBoardOpen.value = true
+        nextTick(() => loadOuterBoard())
+      }
       const isArtifact = d.id && (d.content || d.title) && (d.tool?.startsWith('workbench.') || data.tool?.startsWith('workbench.') || data.tool === 'ai.list' || data.tool === 'ai.review')
       const isRetrieve = data.tool === 'ai.retrieve' && (d.chunkCount || d.sources)
       if (isArtifact) {
@@ -1035,6 +1098,7 @@ onMounted(async () => {
         <span class="agent-side-actions">
           <button type="button" title="搜索" @click="sideSearchOpen = !sideSearchOpen">⌕</button>
           <button type="button" title="只看需要你的" :class="{ active: sideOnlyPending }" @click="sideOnlyPending = !sideOnlyPending">⚑</button>
+          <button type="button" title="外循环工作台" @click="openRecentOuter">↻</button>
           <button type="button" title="新建 Bot / 群聊" @click="openCreate('bot')">＋</button>
         </span>
       </div>
@@ -1616,6 +1680,58 @@ onMounted(async () => {
       <template #footer>
         <el-button @click="draftEditor.visible = false">取消</el-button>
         <el-button type="primary" :loading="draftEditor.saving" @click="saveDraft">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="outerBoardOpen" width="min(1100px, 94vw)" class="outer-board-dialog" :close-on-click-modal="false">
+      <template #header>
+        <div class="outer-board-head">
+          <strong>外循环工作台 · {{ outerBoard?.title || '任务' }}</strong>
+          <span class="outer-board-meta">
+            模式 {{ outerBoard?.mode === 'BATCH' ? '批处理生成' : '逐项跟随' }} · 第 {{ outerBoard?.version || 0 }} 版
+          </span>
+        </div>
+      </template>
+      <div v-if="outerBoard" class="outer-board">
+        <div class="outer-board-left">
+          <div class="outer-board-section-title">子项（{{ (outerBoard.items || []).length }}）</div>
+          <div
+            v-for="item in (outerBoard.items || [])"
+            :key="item.seq"
+            class="outer-item-row"
+            :class="{ locked: item.status === 'locked' }"
+          >
+            <span class="outer-item-seq">{{ item.status === 'locked' ? '✅' : '▶' }}</span>
+            <span class="outer-item-label">{{ item.label }}</span>
+            <span class="outer-item-ver">v{{ item.version || 0 }}</span>
+          </div>
+        </div>
+        <div class="outer-board-right">
+          <div class="outer-board-section-title">结果预览（给人看）</div>
+          <div class="outer-result">
+            <div v-for="item in (outerBoard.items || [])" :key="item.seq" class="outer-result-item">
+              <b>{{ item.seq + 1 }}. {{ item.label }}</b>
+              <pre>{{ item.content || item.generated || item.picked || '（还没生成）' }}</pre>
+            </div>
+          </div>
+          <div v-if="outerBoard.mode === 'BATCH'" class="outer-generate-bar">
+            <input v-model="outerBoard.strategy" class="outer-strategy" placeholder="全局策略，例如：简单30%难70%，共10题" />
+            <el-button :loading="outerBusy" @click="outerGenerate">按策略生成</el-button>
+          </div>
+        </div>
+      </div>
+      <div class="outer-feedback">
+        <div class="outer-board-section-title">你的意见（每轮看完结果后填写）</div>
+        <textarea v-model="outerFeedback" rows="3" class="outer-feedback-input" placeholder="例如：第 3 题换成简单点的，其余保留" />
+        <div class="outer-quick">
+          <button type="button" @click="outerFeedback = '第 ' + ((outerBoard?.items || []).length || 1) + ' 项太难，换简单点'">太难</button>
+          <button type="button" @click="outerFeedback = '换一道，其余保留'">换一道</button>
+          <button type="button" @click="outerFeedback = '保留，继续下一项'">保留</button>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="outerBoardOpen = false">关闭</el-button>
+        <el-button type="primary" :loading="outerBusy" :disabled="!outerFeedback.trim()" @click="outerSubmitFeedback">提交意见并修改</el-button>
       </template>
     </el-dialog>
 
@@ -2596,6 +2712,29 @@ onMounted(async () => {
 }
 .agent-mention-name { font-weight: 600; color: #263042; }
 .agent-mention-desc { color: #98a2b5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.outer-board-head { display: flex; align-items: baseline; gap: 12px; }
+.outer-board-head strong { font-size: 16px; color: #1f2a44; }
+.outer-board-meta { font-size: 11px; color: #8a93a3; }
+.outer-board { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 14px; min-height: 340px; }
+.outer-board-left, .outer-board-right { min-width: 0; }
+.outer-board-section-title { font-size: 12px; color: #63708a; font-weight: 700; margin-bottom: 8px; }
+.outer-item-row { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 8px; background: #f7f9fc; margin-bottom: 4px; font-size: 12px; }
+.outer-item-row.locked { background: #eaf6ee; }
+.outer-item-seq { flex: none; }
+.outer-item-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #263042; }
+.outer-item-ver { flex: none; color: #9aa3b5; font-size: 10px; }
+.outer-result { max-height: 300px; overflow-y: auto; border: 1px solid #e6ebf3; border-radius: 10px; padding: 10px; background: #fff; }
+.outer-result-item { margin-bottom: 12px; }
+.outer-result-item b { font-size: 12px; color: #1f5cbf; }
+.outer-result-item pre { margin: 4px 0 0; white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 12px; line-height: 1.6; color: #37425a; }
+.outer-generate-bar { display: flex; gap: 8px; margin-top: 10px; }
+.outer-strategy { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid #dfe5ee; border-radius: 8px; font-size: 12px; }
+.outer-feedback { margin-top: 16px; padding-top: 12px; border-top: 1px solid #eef0f5; }
+.outer-feedback-input { width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1px solid #dfe5ee; border-radius: 9px; font-family: inherit; font-size: 12px; resize: vertical; }
+.outer-quick { display: flex; gap: 6px; margin-top: 7px; }
+.outer-quick button { padding: 4px 10px; border: 1px solid #dfe5ee; border-radius: 999px; background: #f7f9fc; color: #5a6580; font-size: 11px; cursor: pointer; }
+.outer-quick button:hover { background: #eaf1ff; color: #1f5cbf; }
 
 .input-row textarea {
   flex: 1;

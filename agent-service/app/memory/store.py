@@ -320,6 +320,23 @@ def init() -> None:
         group_cols = {row["name"] for row in conn.execute("PRAGMA table_info(agent_group)")}
         if "pinned" not in group_cols:
             conn.execute("ALTER TABLE agent_group ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
+        # 外循环 v2：模式 / 策略 / 版本 / 生成结果 / 反馈快照
+        task_cols = {row["name"] for row in conn.execute("PRAGMA table_info(outer_task)")}
+        if "mode" not in task_cols:
+            conn.execute("ALTER TABLE outer_task ADD COLUMN mode TEXT NOT NULL DEFAULT 'STEP'")
+        if "strategy" not in task_cols:
+            conn.execute("ALTER TABLE outer_task ADD COLUMN strategy TEXT NOT NULL DEFAULT ''")
+        if "current_version" not in task_cols:
+            conn.execute("ALTER TABLE outer_task ADD COLUMN current_version INTEGER NOT NULL DEFAULT 0")
+        item_cols = {row["name"] for row in conn.execute("PRAGMA table_info(outer_item)")}
+        if "version" not in item_cols:
+            conn.execute("ALTER TABLE outer_item ADD COLUMN version INTEGER NOT NULL DEFAULT 0")
+        if "generated" not in item_cols:
+            conn.execute("ALTER TABLE outer_item ADD COLUMN generated TEXT NOT NULL DEFAULT ''")
+        if "review_snapshot" not in item_cols:
+            conn.execute("ALTER TABLE outer_item ADD COLUMN review_snapshot TEXT NOT NULL DEFAULT ''")
+        if "feedback_count" not in item_cols:
+            conn.execute("ALTER TABLE outer_item ADD COLUMN feedback_count INTEGER NOT NULL DEFAULT 0")
         conn.execute("DROP INDEX IF EXISTS idx_model_usage_run")
         if "confirm_stage" not in cols:
             conn.execute("ALTER TABLE pending_action ADD COLUMN confirm_stage TEXT")
@@ -2423,6 +2440,8 @@ def create_outer_task(
     session_id: str = "",
     course_id: str = "",
     item_labels: list[str] | None = None,
+    mode: str = "STEP",
+    strategy: str = "",
 ) -> dict[str, Any]:
     """建一个外循环任务 + 它的有序子项。labels 为空时建一个默认项。"""
     task_id = "ot_" + uuid.uuid4().hex[:16]
@@ -2433,8 +2452,8 @@ def create_outer_task(
     with _lock, _conn() as conn:
         conn.execute(
             "INSERT INTO outer_task(task_id, owner_id, session_id, kind, course_id, title,"
-            " status, current_index, created_at, updated_at)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?)",
+            " status, current_index, created_at, updated_at, mode, strategy)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 task_id,
                 owner_id,
@@ -2446,6 +2465,8 @@ def create_outer_task(
                 0,
                 now,
                 now,
+                str(mode or "STEP").upper()[:20],
+                str(strategy or "")[:1000],
             ),
         )
         for seq, label in enumerate(labels):
@@ -2472,6 +2493,9 @@ def _outer_task_row(row: sqlite3.Row) -> dict[str, Any]:
         "title": row["title"],
         "status": row["status"],
         "currentIndex": row["current_index"],
+        "mode": row["mode"] if "mode" in row.keys() else "STEP",
+        "strategy": row["strategy"] if "strategy" in row.keys() else "",
+        "currentVersion": int(row["current_version"]) if "current_version" in row.keys() else 0,
         "createdAt": row["created_at"],
         "updatedAt": row["updated_at"],
     }
@@ -2547,6 +2571,10 @@ def outer_items(task_id: str) -> list[dict[str, Any]]:
                 "picked": r["picked"],
                 "note": r["note"],
                 "rounds": r["rounds"],
+                "version": int(r["version"]) if "version" in r.keys() else 0,
+                "generated": r["generated"] if "generated" in r.keys() else "",
+                "reviewSnapshot": r["review_snapshot"] if "review_snapshot" in r.keys() else "",
+                "feedbackCount": int(r["feedback_count"]) if "feedback_count" in r.keys() else 0,
             }
         )
     return out
@@ -2647,6 +2675,46 @@ def lock_outer_item(item_id: str, picked: str = "") -> dict[str, Any] | None:
         )
     task_row = get_outer_task(task_id)
     return {**(task_row or {}), "total": total, "nextIndex": next_index}
+
+
+def set_outer_generated(
+    item_id: str, generated: str, version: int = 0, snapshot: str = ""
+) -> dict[str, Any] | None:
+    """模式 A：把一次生成结果写回子项并升版本（可带给人看的快照）。"""
+    with _lock, _conn() as conn:
+        conn.execute(
+            "UPDATE outer_item SET generated=?, version=?, review_snapshot=?, status='proposed',"
+            " feedback_count=0 WHERE item_id=?",
+            (str(generated)[:8000], int(version), str(snapshot)[:8000], item_id),
+        )
+    return get_outer_item(item_id)
+
+
+def get_outer_item(item_id: str) -> dict[str, Any] | None:
+    with _lock, _conn() as conn:
+        r = conn.execute("SELECT * FROM outer_item WHERE item_id=?", (item_id,)).fetchone()
+    if not r:
+        return None
+    return {
+        "itemId": r["item_id"], "taskId": r["task_id"], "seq": r["seq"],
+        "label": r["label"], "status": r["status"],
+        "candidates": json.loads(r["candidates"] or "[]"), "picked": r["picked"],
+        "note": r["note"], "rounds": r["rounds"],
+        "version": int(r["version"]) if "version" in r.keys() else 0,
+        "generated": r["generated"] if "generated" in r.keys() else "",
+        "reviewSnapshot": r["review_snapshot"] if "review_snapshot" in r.keys() else "",
+        "feedbackCount": int(r["feedback_count"]) if "feedback_count" in r.keys() else 0,
+    }
+
+
+def bump_outer_version(task_id: str, owner_id: str) -> int:
+    with _lock, _conn() as conn:
+        conn.execute(
+            "UPDATE outer_task SET current_version=current_version+1, updated_at=? WHERE task_id=? AND owner_id=?",
+            (time.time(), task_id, owner_id),
+        )
+        row = conn.execute("SELECT current_version FROM outer_task WHERE task_id=?", (task_id,)).fetchone()
+    return int(row["current_version"]) if row else 0
 
 
 def add_outer_round(
