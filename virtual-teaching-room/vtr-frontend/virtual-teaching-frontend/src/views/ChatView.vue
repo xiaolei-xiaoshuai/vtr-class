@@ -221,11 +221,12 @@ function scrollToBottom() {
   })
 }
 
-// ---------------- @mention 下拉（群聊）----------------
+// ---------------- @mention 下拉（群聊 + 单聊）----------------
 const mentionCandidates = computed(() => {
-  if (!isGroup.value) return []
   const q = mentionQuery.value.trim().toLowerCase()
-  return (groupBots.inGroup || []).filter((bot) => {
+  // 群聊只在群成员里 @；单聊（跟我私聊的机器人）可以从全部 Bot 里 @
+  const pool = isGroup.value ? (groupBots.inGroup || []) : (bots.value || [])
+  return pool.filter((bot) => {
     const name = String(bot.mentionName || bot.name || '').toLowerCase()
     return !q || name.includes(q)
   }).slice(0, 8)
@@ -1474,7 +1475,7 @@ onBeforeUnmount(() => {
             ref="draftRef"
             v-model="draft"
             rows="1"
-            :placeholder="isGroup ? `发消息到「${activeTitle}」…（输入 @ 提及机器人）` : '输入消息，Enter 发送，Shift+Enter 换行'"
+            :placeholder="`发消息到「${activeTitle}」…（输入 @ 提及机器人；Enter 发送，Shift+Enter 换行）`"
             :disabled="busy"
             @input="onDraftInput"
             @keydown="onDraftKeydown"

@@ -1241,17 +1241,18 @@ def run_stream(body: RunRequest, authorization: str | None = Header(default=None
     group: dict[str, Any] | None = None
     try:
         group = store.get_group(session_id, user_id) if body.sessionId else None
-        if group is not None:
-            bots = [b for b in store.list_bots(group.get("ownerId") or user_id) if b.get("active", True)]
-            parsed = parse_mentions(body.message, bots)
-            mention_ids = parsed.mentioned_bot_ids
-            mention_payload = {
-                "mentionedBotIds": parsed.mentioned_bot_ids,
-                "mentioned": parsed.mentioned,
-                "text": parsed.text,
-                "errors": parsed.errors,
-                "ok": parsed.ok,
-            }
+        # @ 解析不依赖 group 是否预先存在：/agent 单聊第一次发消息时 group 还没落库，
+        # 但用户已经 @ 了目标 Bot，此时也必须解析到。
+        bots = [b for b in store.list_bots(user_id) if b.get("active", True)]
+        parsed = parse_mentions(body.message, bots)
+        mention_ids = parsed.mentioned_bot_ids
+        mention_payload = {
+            "mentionedBotIds": parsed.mentioned_bot_ids,
+            "mentioned": parsed.mentioned,
+            "text": parsed.text,
+            "errors": parsed.errors,
+            "ok": parsed.ok,
+        }
     except Exception:  # noqa: BLE001 - 解析失败降级为「无 mention」，不阻断对话
         mention_ids = []
         mention_payload = None
@@ -1278,8 +1279,9 @@ def run_stream(body: RunRequest, authorization: str | None = Header(default=None
         "history": _recent_history(session_id, user_id, thread_id=body.threadId, max_tokens=2000),
     }
 
-    # Phase 4：群聊多 Bot 协作调度。@ 到多个 Bot → 按 @ 出现顺序依次回复。
-    if group is not None and parsed is not None and bots:
+    # Phase 4：多 Bot 协作调度。@ 到多个 Bot → 按 @ 出现顺序依次回复。
+    # 不再要求 group 已存在：/agent 单聊第一次发消息也能 @A @B 顺序回复。
+    if parsed is not None and bots:
         plan = plan_bot_replies(parsed, bots)
         if len(plan.bot_ids) > 1:
             return StreamingResponse(
@@ -1290,8 +1292,11 @@ def run_stream(body: RunRequest, authorization: str | None = Header(default=None
 
     # Phase 2：单 Bot 场景（单聊 / 群聊只 @ 一个或走默认 Bot）
     if body.botId and group is None:
-        # /agent 智能体页：用户显式选了 Bot，直接按 botId 取身份（不依赖群成员）
-        chosen = store.get_bot(body.botId, user_id)
+        # /agent 单聊：用户在消息里 @ 了别的 Bot 时，以被 @ 的 Bot 身份回复；
+        # 没 @ 才按页面选中的 botId 说话。
+        mentioned_id = str(mention_ids[0]) if mention_ids else ""
+        target_id = mentioned_id or body.botId
+        chosen = store.get_bot(target_id, user_id)
         resolved_bot = (
             {"bot": chosen, "agentPrompt": load_agent_prompt(str(chosen.get("agentId") or ""))}
             if chosen is not None
