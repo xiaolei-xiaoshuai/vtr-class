@@ -5163,3 +5163,37 @@ owner 要求：开独立分支补上 OMB 式「任务书交接」能力——A �
 - 回归：1287 passed（+8）/ 路由 225/225；前端 build 与后端 compile 此前已通过。
 - 测试数据清理：外循环会话、交接会话、多 Bot 测试群均已删除；无残留。
 - 浏览器任务空间控制权在 owner 手里，未接管。
+
+---
+
+## §91 /agent 单聊 @ 打通（2026-12-12，分支 fix/mention-single-chat）
+
+### 91.1 问题
+
+owner 反馈：在 `/agent` 跟教学机器人说话时 @ 不到通知机器人；群聊里也不能像 Hermes Bot 那样随便 @ 机器人干活。核对结果：
+
+| 入口 | 修复前 | 根因 |
+|---|---|---|
+| `/agent` 单聊 | ❌ | 前端无任何 mention 逻辑；后端 `body.botId` 分支忽略 mention_ids；首次发消息时 group 未落库、`group is None` 直接跳过 @ 解析 |
+| `/chat` 单聊 | ❌ | 前端 `mentionCandidates` 里 `if (!isGroup) return []` |
+| `/chat` 群聊 | ✅ | 本来就有下拉 + 多 Bot 调度（之前验证过） |
+
+### 91.2 修复（提交 `f6be32d`）
+
+- **前端 AgentView**：移植 mention 下拉到单聊（ref / input / keydown / 插入候选），不限 isGroup；placeholder 提示「输入 @ 提及机器人」。
+- **后端 main.py**：@ 解析不再依赖 group 是否预先存在，任何入口都按当前用户的 Bot 列表解析；多 Bot 调度条件从 `group is not None` 放宽为「解析出多个 @」。
+- **后端 bot_persona.resolve_session_bot**：单聊（direct）里 @ 到不在成员中的 Bot 时，按 botId 补进候选，让切换生效。
+- **后端单 Bot 分支**：`/agent` 显式传 botId 时，若消息里 @ 了别的 Bot，以被 @ 的 Bot 身份回复。
+- 新增 `tests/test_single_chat_mention.py`（2 条）。
+
+### 91.3 真机验证
+
+- `/agent` 全新会话首次 `@通知机器人 你好` → `meta.botId=bot-notify`、回复自称「通知机器人」✅
+- `/agent` 单聊 `@教学机器人 @通知机器人` → 两条 assistant 消息落库，senderName 分别为教学机器人、通知机器人，顺序正确 ✅（注意：SSE 必须完整读完，提前断开会导致第二个 Bot 的落库中断）
+- EGO 浏览器：`/agent` 输入框 @ 下拉出现「教学机器人 / 通知机器人」候选，截图 `docs/screenshots/13-agent-mention.png` ✅
+- 回归：1289 passed / 路由 225/225。
+
+### 91.4 剩余边界
+
+- `/chat` 单聊仍没有 @ 下拉（本次只修了 `/agent`）；如需在消息页私聊里也 @，可照同样模式给 ChatView 放开 `!isGroup` 限制。
+- 群里 @ 到不在群的 Bot 仍只提示「没找到」，可补引导文案「把它拉进群，或用 coordinate_bots」。
