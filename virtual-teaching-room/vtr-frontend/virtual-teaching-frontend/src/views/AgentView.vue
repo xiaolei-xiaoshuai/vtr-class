@@ -459,6 +459,21 @@ async function outerSubmitFeedback() {
     showToast(done ? '已按意见修改，请再看结果' : '模型较慢，请稍后刷新查看')
   } catch (error) { showToast(error?.message || '修改失败') } finally { outerBusy.value = false }
 }
+async function outerSubmitFinal() {
+  if (!outerBoard.value?.taskId || outerBusy.value) return
+  outerBusy.value = true
+  try {
+    const d = await apiPost('/agent-api/api/agent/outer/action', {
+      taskId: outerBoard.value.taskId, action: 'submit'
+    })
+    if (d.board) outerBoard.value = d.board
+    showToast(d.board?.status === 'completed' ? '已定稿，任务完成' : '已提交，请等待完成')
+    if (d.board?.status === 'completed') {
+      outerBoardOpen.value = false
+      pushMessage('assistant', `外循环任务《${outerBoard.value?.title || ''}》已定稿（第 ${outerBoard.value?.version || 0} 版）。`).done = true
+    }
+  } catch (error) { showToast(error?.message || '提交失败') } finally { outerBusy.value = false }
+}
 async function apiGet(path) {
   const response = await fetch(path, {
     headers: { Authorization: `Bearer ${getToken()}` }
@@ -1729,15 +1744,11 @@ onMounted(async () => {
           <span class="outer-hint-inline">提交后将按意见修改上面第 {{ outerBoard.version || 0 }} 版，生成第 {{ (outerBoard.version || 0) + 1 }} 版</span>
         </div>
         <textarea v-model="outerFeedback" rows="3" class="outer-feedback-input" placeholder="例如：第 3 题换成简单点的，其余保留" />
-        <div class="outer-quick">
-          <button type="button" @click="outerFeedback = '第 ' + ((outerBoard?.items || []).length || 1) + ' 项太难，换简单点'">太难</button>
-          <button type="button" @click="outerFeedback = '换一道，其余保留'">换一道</button>
-          <button type="button" @click="outerFeedback = '保留，继续下一项'">保留</button>
-        </div>
       </div>
       <template #footer>
         <el-button @click="outerBoardOpen = false">关闭</el-button>
         <el-button type="primary" :loading="outerBusy" :disabled="!outerFeedback.trim()" @click="outerSubmitFeedback">提交意见并修改</el-button>
+        <el-button type="success" :loading="outerBusy" @click="outerSubmitFinal">提交</el-button>
       </template>
     </el-dialog>
 

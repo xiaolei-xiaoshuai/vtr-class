@@ -251,6 +251,24 @@ def execute(tool: str, args: dict[str, Any], state: dict[str, Any]) -> dict[str,
     if tool in ("outer.task_generate", "outer.task_revise", "outer.task_review"):
         return _batch_task(tool, _task(state, args), args, state)
 
+    if tool == "outer.task_submit":
+        t = _task(state, args)
+        items = store.outer_items(str(t["taskId"]))
+        if not any((i.get("generated") or i.get("picked")) for i in items):
+            raise ToolError("还没有产物内容，先生成再定稿。", code=400)
+        ok = store.set_outer_task_status(str(t["taskId"]), owner, "completed")
+        final = store.get_outer_task(str(t["taskId"]), owner) or t
+        store.add_outer_round(
+            str(items[0]["itemId"]), "user", "submit",
+            f"定稿于第 {final.get('currentVersion') or 0} 版",
+        )
+        return {
+            "submitted": bool(ok),
+            "status": "completed" if ok else str(final.get("status") or ""),
+            "version": int(final.get("currentVersion") or 0),
+            **_task_summary(final),
+        }
+
     if tool == "outer.task_pause":
         task = _task(state, args)
         ok = store.set_outer_task_status(str(task["taskId"]), owner, "paused")

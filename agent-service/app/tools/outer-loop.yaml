@@ -120,6 +120,14 @@ tools:
     body: [taskId]
     response_hint: 返回 version、title、items 每项 generated/content，作为审阅视图
 
+  - name: outer.task_submit
+    description: 定稿外循环任务：结束「看结果→提意见→改」的往复，把当前版本定为最终产物
+    risk: R2
+    method: POST
+    path: /local/outer/task/submit
+    body: [taskId]
+    response_hint: 返回 status=completed 与最终版本；定稿后不再接受意见修改
+
   - name: outer.item_go
     description: 回头改指定序号的子项（不改动其他已锁定项）
     risk: R2

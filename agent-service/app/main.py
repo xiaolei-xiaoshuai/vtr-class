@@ -1181,9 +1181,21 @@ def outer_action(body: dict[str, Any], authorization: str | None = Header(defaul
     from app import outer_loop
 
     action = str(body.get("action") or "")
-    tool = "outer.task_generate" if action == "generate" else "outer.task_revise" if action == "revise" else ""
+    tool = (
+        "outer.task_generate" if action == "generate"
+        else "outer.task_revise" if action == "revise"
+        else "outer.task_submit" if action == "submit"
+        else ""
+    )
     if not tool:
         raise HTTPException(status_code=400, detail="未知的外循环动作")
+    if tool == "outer.task_submit":
+        from app import outer_loop as _ol
+        result = _ol.execute(tool, {k: v for k, v in body.items() if k != "action"},
+                             {"user_id": owner, "session_id": str(body.get("sessionId") or ""), "token": token})
+        board = _ol.execute("outer.task_review", {"taskId": str(body.get("taskId") or "")},
+                            {"user_id": owner, "session_id": str(body.get("sessionId") or "")})
+        return {"result": result, "board": board}
     # 本地模型生成较慢：后台执行，立即返回；前端轮询 board 看结果
     import threading
 
