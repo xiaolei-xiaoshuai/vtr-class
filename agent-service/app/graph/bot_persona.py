@@ -107,6 +107,19 @@ def resolve_session_bot(
             bot = None
         if bot and bot.get("active", True):
             bots.append(bot)
+
+    # 1:1 会话（direct/friend）里 @ 了不在成员中的 Bot 时，允许按用户名解析并加入候选：
+    # 单聊里没有「把谁拉进群」的动作，@ 就是明确的“让这个 Bot 说话”。
+    for mid in mention_ids or []:
+        if any(str(b.get("botId") or b.get("bot_id") or "") == str(mid) for b in bots):
+            continue
+        try:
+            extra = store.get_bot(str(mid), owner_id)
+        except Exception:  # noqa: BLE001
+            extra = None
+        if extra and extra.get("active", True):
+            bots.append(extra)
+
     if not bots:
         return None
 

@@ -49,6 +49,53 @@ function splitList(v) {
   return String(v || '').split(/[,，、\s]+/).map(s => s.trim()).filter(Boolean)
 }
 
+// @mention：单聊里也能 @ 到任意 Bot（不限于当前选中的）
+const mentionOpen = ref(false)
+const mentionQuery = ref('')
+const mentionIndex = ref(0)
+const draftRef = ref(null)
+const mentionCandidates = computed(() => {
+  const q = mentionQuery.value.trim().toLowerCase()
+  return bots.value.filter((b) => {
+    const name = String(b.mentionName || b.name || '').toLowerCase()
+    return !q || name.includes(q)
+  }).slice(0, 8)
+})
+function onDraftInput() {
+  const caret = draftRef.value?.selectionStart ?? draft.value.length
+  const before = draft.value.slice(0, caret)
+  const match = /[＠@]([^\s＠@]*)$/.exec(before)
+  if (!match) { mentionOpen.value = false; return }
+  mentionQuery.value = match[1]
+  mentionIndex.value = 0
+  mentionOpen.value = mentionCandidates.value.length > 0
+}
+function insertMention(bot) {
+  const name = String(bot.mentionName || bot.name || '').trim()
+  if (!name) return
+  const caret = draftRef.value?.selectionStart ?? draft.value.length
+  const before = draft.value.slice(0, caret)
+  const match = /[＠@]([^\s＠@]*)$/.exec(before)
+  const start = match ? match.index : caret
+  draft.value = draft.value.slice(0, start) + '@' + name + ' ' + draft.value.slice(caret)
+  mentionOpen.value = false
+  mentionQuery.value = ''
+  nextTick(() => {
+    draftRef.value?.focus()
+    const pos = start + name.length + 2
+    draftRef.value?.setSelectionRange(pos, pos)
+  })
+}
+function onDraftKeydown(event) {
+  if (mentionOpen.value && mentionCandidates.value.length) {
+    if (event.key === 'ArrowDown') { event.preventDefault(); mentionIndex.value = (mentionIndex.value + 1) % mentionCandidates.value.length; return }
+    if (event.key === 'ArrowUp') { event.preventDefault(); mentionIndex.value = (mentionIndex.value - 1 + mentionCandidates.value.length) % mentionCandidates.value.length; return }
+    if (event.key === 'Escape') { event.preventDefault(); mentionOpen.value = false; return }
+    if (event.key === 'Enter') { event.preventDefault(); insertMention(mentionCandidates.value[mentionIndex.value] || mentionCandidates.value[0]); return }
+  }
+  if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send() }
+}
+
 const filteredGroups = computed(() => {
   let list = groups.value
   if (sideOnlyPending.value) list = list.filter((g) => pendingCounts.value[g.groupId])
@@ -1414,12 +1461,29 @@ onMounted(async () => {
             :accept="ATTACH_ACCEPT"
             @change="onFilesPicked"
           />
-          <textarea
-            v-model="draft"
-            rows="2"
-            :placeholder="inputPlaceholder"
-            @keydown.enter.exact.prevent="send"
-          />
+          <div class="agent-mention-wrap">
+            <textarea
+              ref="draftRef"
+              v-model="draft"
+              rows="2"
+              :placeholder="inputPlaceholder + '（输入 @ 提及机器人）'"
+              @input="onDraftInput"
+              @keydown="onDraftKeydown"
+            />
+            <div v-if="mentionOpen && mentionCandidates.length" class="agent-mention-menu">
+              <div
+                v-for="(bot, index) in mentionCandidates"
+                :key="bot.botId"
+                class="agent-mention-item"
+                :class="{ active: index === mentionIndex }"
+                @mousedown.prevent="insertMention(bot)"
+              >
+                <span class="agent-mention-avatar">{{ bot.avatar || String(bot.name || '?').charAt(0) }}</span>
+                <span class="agent-mention-name">{{ bot.mentionName || bot.name }}</span>
+                <span v-if="bot.desc" class="agent-mention-desc">{{ bot.desc }}</span>
+              </div>
+            </div>
+          </div>
           <el-button type="primary" :loading="sending" @click="send">发送</el-button>
         </div>
       </footer>
@@ -2499,6 +2563,39 @@ onMounted(async () => {
   border-color: #1f5cbf;
   background: #eef3fc;
 }
+
+.agent-mention-wrap { flex: 1; position: relative; min-width: 0; display: flex; }
+.agent-mention-menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  max-height: 230px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid #dfe5ee;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 10px 26px rgba(30, 50, 90, 0.14);
+}
+.agent-mention-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.agent-mention-item.active,
+.agent-mention-item:hover { background: #eaf1ff; }
+.agent-mention-avatar {
+  flex: none; width: 22px; height: 22px; border-radius: 50%;
+  display: grid; place-items: center; background: #3b7bff; color: #fff; font-size: 11px;
+}
+.agent-mention-name { font-weight: 600; color: #263042; }
+.agent-mention-desc { color: #98a2b5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .input-row textarea {
   flex: 1;
