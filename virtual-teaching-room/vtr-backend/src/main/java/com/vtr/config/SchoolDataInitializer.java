@@ -277,9 +277,13 @@ public class SchoolDataInitializer implements CommandLineRunner {
             admin.setStatus(User.UserStatus.ACTIVE);
         }
         userRepository.save(admin);
+        userRepository.flush();
+        // 先删除再插入，必须立刻 flush：否则 Hibernate 会把 INSERT 排在 DELETE 前面，
+        // 撞上 uk_admin_school_access 唯一键，导致后端启动失败。
         adminSchoolAccessRepository.deleteByAdminUserId(admin.getId());
+        adminSchoolAccessRepository.flush();
         if (schoolId != null) {
-            adminSchoolAccessRepository.save(AdminSchoolAccess.builder()
+            adminSchoolAccessRepository.saveAndFlush(AdminSchoolAccess.builder()
                     .adminUserId(admin.getId()).schoolId(schoolId).status("ACTIVE").build());
         }
     }
