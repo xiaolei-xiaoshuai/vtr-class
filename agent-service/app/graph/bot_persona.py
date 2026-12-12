@@ -86,7 +86,14 @@ def resolve_session_bot(
     except Exception:  # noqa: BLE001 - 解析失败降级为无 bot
         return None
     if not group:
-        return None
+        # 首次发消息时 group 还没落库：@ 了 Bot 就直接按用户自己的 Bot 列表选，
+        # 不再因为「没有群记录」而丢弃 mention。
+        if not mention_ids:
+            return None
+        extra = store.get_bot(str(mention_ids[0]), user_id)
+        if not extra or extra.get("active", True) is False:
+            return None
+        return {"bot": extra, "agentPrompt": load_agent_prompt(str(extra.get("agentId") or ""))}
 
     owner_id = group.get("ownerId") or user_id
     member_bot_ids: list[str] = []
@@ -95,8 +102,8 @@ def resolve_session_bot(
             bid = m.get("id") or m.get("botId")
             if bid:
                 member_bot_ids.append(str(bid))
-    if not member_bot_ids:
-        return None
+    # 注意：成员里没有 bot 不代表没有可说话的 Bot——单聊 @ 的 Bot 可能不在成员里，
+    # 下面的「@ 补进候选」会把它们加进来，所以这里不再提前 return。
 
     # 拉取这些 bot 的完整记录（含 persona / agent_id），过滤掉已停用的
     bots: list[dict[str, Any]] = []
