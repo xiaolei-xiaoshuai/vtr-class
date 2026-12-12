@@ -112,6 +112,7 @@ def _batch_task(tool: str, task: dict[str, Any], args: dict[str, Any], state: di
                     "label": i["label"],
                     "content": i.get("generated") or i.get("picked") or "（还没生成）",
                     "status": i["status"],
+                    "feedbackCount": int(i.get("feedbackCount") or 0),
                 }
                 for i in items
             ],
@@ -135,8 +136,8 @@ def _batch_task(tool: str, task: dict[str, Any], args: dict[str, Any], state: di
         if 0 <= idx < len(items):
             targets = [items[idx]]
 
-    version = store.bump_outer_version(task_id, owner)
     results: list[dict[str, Any]] = []
+    generated_texts: list[tuple[dict[str, Any], str]] = []
     for item in targets:
         existing = str(item.get("generated") or item.get("picked") or "")
         if tool == "outer.task_generate":
@@ -172,15 +173,20 @@ def _batch_task(tool: str, task: dict[str, Any], args: dict[str, Any], state: di
             )
         except llm.ModelUnavailable as exc:
             raise ToolError(f"生成失败（模型不可用）：{exc}", code=503, retryable=True) from exc
-        store.set_outer_generated(
-            str(item["itemId"]), text, version=version, snapshot=text,
-            feedback_count=(int(item.get("feedbackCount") or 0) + 1) if tool == "outer.task_revise" else None,
-        )
+        generated_texts.append((item, text))
         results.append({"seq": item["seq"], "label": item["label"], "content": text})
         store.add_outer_round(
             str(item["itemId"]), "system",
             "generate" if tool == "outer.task_generate" else "revise",
             (f"反馈：{feedback[:300]}\n" if feedback else "") + text[:500],
+        )
+
+    # 全部子项生成成功后再升版本并写入：避免「第 N 版」已显示但产物还空着
+    version = store.bump_outer_version(task_id, owner)
+    for item, text in generated_texts:
+        store.set_outer_generated(
+            str(item["itemId"]), text, version=version, snapshot=text,
+            feedback_count=(int(item.get("feedbackCount") or 0) + 1) if tool == "outer.task_revise" else None,
         )
 
     updated = store.get_outer_task(task_id, owner) or task

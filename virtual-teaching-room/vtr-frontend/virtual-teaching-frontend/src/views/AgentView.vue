@@ -424,11 +424,11 @@ async function loadOuterBoard() {
   } catch (error) { /* 静默 */ }
 }
 async function pollOuterBoard(baseVersion) {
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 180; i++) {
     await new Promise((resolve) => setTimeout(resolve, 1000))
-    const before = outerBoard.value?.version || 0
     await loadOuterBoard()
-    if ((outerBoard.value?.version || 0) > (baseVersion || before)) return true
+    // 后端在「全部子项生成完成」后才升版本，所以版本增长即代表产物已就绪
+    if ((outerBoard.value?.version || 0) > (baseVersion || 0)) return true
   }
   return false
 }
