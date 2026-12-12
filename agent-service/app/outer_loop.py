@@ -85,6 +85,101 @@ def _task_summary(task: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _batch_task(tool: str, task: dict[str, Any], args: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
+    """模式 A：一次性生成 / 按意见改 / 给人看的快照。
+
+    用户给的是全局策略或意见，不是每一步指令；系统把「目标 + 策略/意见 + 当前结果」
+    交给大模型自己思考，生成/修改所有子项，再给人看。人始终在回路里。
+    """
+    from app import llm
+
+    owner = _owner(state)
+    task_id = str(task["taskId"])
+    items = store.outer_items(task_id)
+    if not items:
+        raise ToolError("这个任务还没有子项。", code=400)
+
+    if tool == "outer.task_review":
+        return {
+            **_task_summary(task),
+            "taskId": task_id,
+            "title": task["title"],
+            "mode": str(task.get("mode") or "STEP"),
+            "version": int(task.get("currentVersion") or 0),
+            "items": [
+                {
+                    "seq": i["seq"],
+                    "label": i["label"],
+                    "content": i.get("generated") or i.get("picked") or "（还没生成）",
+                    "status": i["status"],
+                }
+                for i in items
+            ],
+        }
+
+    strategy = str(args.get("strategy") or task.get("strategy") or "").strip()
+    if strategy:
+        with store._lock, store._conn() as conn:
+            conn.execute(
+                "UPDATE outer_task SET strategy=?, updated_at=? WHERE task_id=?",
+                (strategy[:1000], __import__("time").time(), task_id),
+            )
+    feedback = str(args.get("feedback") or "").strip() if tool == "outer.task_revise" else ""
+    if tool == "outer.task_revise" and not feedback:
+        raise ToolError("请告诉我要怎么改（例如「第 3 题换简单点，其余保留」）。", code=400)
+
+    seq_filter = args.get("seq")
+    targets = items
+    if seq_filter is not None and str(seq_filter).isdigit():
+        idx = int(seq_filter)
+        if 0 <= idx < len(items):
+            targets = [items[idx]]
+
+    version = store.bump_outer_version(task_id, owner)
+    results: list[dict[str, Any]] = []
+    for item in targets:
+        existing = str(item.get("generated") or item.get("picked") or "")
+        if tool == "outer.task_generate":
+            instruction = (
+                f"任务目标：{task['title']}\n全局策略：{strategy or '按目标合理安排'}\n"
+                f"当前子项：{item['label']}\n"
+                "请只针对这一项给出完整、自包含的内容（不要复述任务，不要说「无法访问」），"
+                "内容要能直接使用。"
+            )
+        else:
+            instruction = (
+                f"任务目标：{task['title']}\n全局策略：{strategy or ''}\n"
+                f"当前子项：{item['label']}\n当前内容：\n{existing or '（空）'}\n\n"
+                f"用户意见：{feedback}\n"
+                "请按用户意见修改这一项：用户满意的保留，只改被指出的问题；"
+                "给出修改后的完整内容，不要只说改了什么。"
+            )
+        try:
+            text, _ = llm.chat(
+                [
+                    {"role": "system", "content": "你是 VTR 教学平台的任务执行助手。严格按用户的策略和意见完成子项，结果自包含、可直接使用；不编造不存在的课程/数据。"},
+                    {"role": "user", "content": instruction},
+                ],
+                max_tokens=900,
+                model_name=str(state.get("bot_model") or ""),
+            )
+        except llm.ModelUnavailable as exc:
+            raise ToolError(f"生成失败（模型不可用）：{exc}", code=503, retryable=True) from exc
+        store.set_outer_generated(str(item["itemId"]), text, version=version, snapshot=text)
+        results.append({"seq": item["seq"], "label": item["label"], "content": text})
+        store.add_outer_round(str(item["itemId"]), "system", "generate" if tool == "outer.task_generate" else "revise", text[:500])
+
+    updated = store.get_outer_task(task_id, owner) or task
+    return {
+        "taskId": task_id,
+        "version": version,
+        "mode": str(updated.get("mode") or "STEP"),
+        "generated": results,
+        "hint": "内容已生成，请用 outer.task_review 看全貌后提意见（outer.task_revise）。",
+        **_task_summary(updated),
+    }
+
+
 def execute(tool: str, args: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
     """执行一个 outer.* 工具，返回可回读的结果 dict。"""
     owner = _owner(state)
@@ -131,11 +226,16 @@ def execute(tool: str, args: dict[str, Any], state: dict[str, Any]) -> dict[str,
             session_id=_session(state),
             course_id=str(args.get("courseId") or ""),
             item_labels=labels,
+            mode=str(args.get("mode") or "STEP"),
+            strategy=str(args.get("strategy") or ""),
         )
         return {"created": True, **_task_summary(task)}
 
     if tool == "outer.task_status":
         return _task_summary(_task(state, args))
+
+    if tool in ("outer.task_generate", "outer.task_revise", "outer.task_review"):
+        return _batch_task(tool, _task(state, args), args, state)
 
     if tool == "outer.task_pause":
         task = _task(state, args)
