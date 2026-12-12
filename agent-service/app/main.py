@@ -1232,6 +1232,28 @@ def run_stream(body: RunRequest, authorization: str | None = Header(default=None
     user_id = _user_key(token)  # 只用于隔离会话，不解析身份；权限仍由 VTR 裁决
     # 没指定会话时走该用户固定的主会话，不再每次生成 sess_<随机> 把侧栏堆满
     session_id = body.sessionId or f"chat_{user_id}"
+
+    # 多轮接续：「就是这个名字，继续做吧」是对上一轮反问的确认。
+    # 直接从库里取最近一条 assistant 消息里的建议，把模糊回复改写成明确指令，
+    # 避免落到模型自由回答的「待命状态」。
+    raw_message = body.message
+    confirm_words = ("继续做", "继续吧", "就这个名", "就是这个名字", "就这名", "好的，建", "确认建")
+    if any(w in raw_message for w in confirm_words):
+        recent = store.list_messages(session_id, user_id=user_id, limit=8)
+        for item in reversed(recent):
+            if item.get("role") != "assistant":
+                continue
+            content = str(item.get("content") or "")
+            import re as _re
+
+            m = _re.search(r"先帮我建一门\s*《([^》]{1,60})》", content)
+            if m:
+                body.message = f"帮我建一门《{m.group(1).strip()}》"
+                break
+            if "课件要挂在某门课程下" in content:
+                body.message = "生成一份课件大纲"
+                break
+
     # Phase 3：@mention 解析。只在「群聊」里解析（单聊没有可 @ 的 Bot）。
     # 解析是纯函数，失败不影响主流程（错误以 mentionErrors 事件回给前端，不炸 run）。
     mention_ids: list[str] = []

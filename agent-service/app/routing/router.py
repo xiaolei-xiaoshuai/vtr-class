@@ -182,6 +182,11 @@ def looks_like_course(text: str) -> bool:
 def _clean_course_name(name: str) -> str:
     """去掉口语前缀/后缀："在操作系统原理这门课" → "操作系统原理"。"""
     name = re.sub(r"^(?:我想知道|想知道|我想看看|我想看|我想查|想看看|想看|想查|想问|麻烦你|麻烦|请问|帮我|请帮我|帮忙)+", "", name.strip())
+    # 「做一个/生成一份/写一份/创建一个/继续做」等是动作，不是课程名的一部分
+    name = re.sub(
+        r"^(?:那|就|你|先|然后|接着|继续)?(?:帮我|请帮我)?(?:做|创建|生成|写|建|弄|搞)(?:一个|一份|一门|一套|个|份|门|套)?(?:有关)?",
+        "", name.strip(),
+    )
     name = re.sub(r"^(?:在|把|给|帮|请|对|从|为|将|拿|用|我)+", "", name.strip())
     name = re.sub(r"(?:这门课程|这门课|课程|课|这门|门)$", "", name.strip())
     return name.strip()
@@ -189,7 +194,11 @@ def _clean_course_name(name: str) -> str:
 
 _DOMAIN_NOUNS = ("作业", "考试", "课件", "章节", "公告", "通知")
 # 领域名词后面的动词残片：「P10批改演示作业」剥掉「作业」后剩下的「P10批改演示」不是课程名
-_DOMAIN_VERB_TAILS = ("批改", "演示", "统计", "生成", "编辑", "创建", "布置", "修改", "查看", "提交", "分析")
+_DOMAIN_VERB_TAILS = (
+    "批改", "演示", "统计", "生成", "编辑", "创建", "布置", "修改", "查看", "提交", "分析",
+    # 「做一个安全与消防」「生成一份安全与消防」这类动作+主题不是课程名
+    "做一个", "做一份", "创建", "生成一份", "生成一个", "写一个", "写一份", "继续做", "继续",
+)
 
 
 def _strip_domain_noun(name: str) -> str:
@@ -6661,6 +6670,23 @@ def route(message: str, attachment_names: list[str] | None = None, role: str | N
     delegated = extract_bot_delegate_request(text)
     if delegated:
         return delegated
+
+    # 生成课件内容（做/写/生成一份课件）：这是 AI 模板产出，不是「查已有课件」
+    # 必须早于「X 的课件 → courseware.list」规则，否则「做一个安全与消防的课件」会被当成查课件。
+    if re.match(r"^(?:那|就|你|先|然后|接着)?(?:帮我|请帮我|帮忙)?(?:做|生成|写|出|创建|弄)\s*(?:一个|一份|一套|个|份|门|套)?", text) and "课件" in text:
+        topic_course = extract_course_name(text)
+        return {
+            "kind": "action",
+            "agent": "workbench-builder",
+            "tool": "workbench.ppt_outline",
+            "args": {
+                "message": text,
+                "contextTitle": "课件大纲",
+                **({"courseName": topic_course} if topic_course else {}),
+            },
+            "confidence": 0.86,
+            "reason": "生成课件内容（课件大纲）",
+        }
 
     # 外循环（长期任务）：必须在教师域其他规则之前，避免「找一道题」被题库只读抢走
     outer = extract_outer_loop_request(text)

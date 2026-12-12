@@ -112,6 +112,47 @@ FOLLOWUP_WRITE_WORDS = ("加", "建", "创建", "上传", "删", "改", "发布"
 FOLLOWUP_MAX_LEN = 24
 
 
+def _confirm_pending_suggestion(
+    message: str, history: list[dict[str, Any]] | None
+) -> dict[str, Any] | None:
+    """用户确认上一轮机器人的建议：「就是这个名字，继续做吧」。
+
+    机器人反问里常说「先帮我建一门《X》」；用户回「继续做吧 / 就这个名 / 好，建吧」
+    时，把那句建议变成实际动作，不再落到模型自由回答的「待命状态」。
+    """
+    text = (message or "").strip()
+    confirm_words = ("继续", "就这个", "就是这个", "就这名", "是这个名", "好的", "可以", "对", "确认", "行")
+    if not any(w in text for w in confirm_words):
+        return None
+    for item in reversed(history or []):
+        if not isinstance(item, dict) or item.get("role") != "assistant":
+            continue
+        content = str(item.get("content") or "")
+        m = re.search(r"先帮我建一门\s*《([^》]{1,60})》", content)
+        if m:
+            return {
+                "kind": "action",
+                "agent": "course-builder",
+                "tool": "course.create",
+                "args": {"courseName": m.group(1).strip()},
+                "confidence": 0.8,
+                "reason": f"确认上一轮建议：建课程《{m.group(1).strip()}》",
+                "followup": True,
+            }
+        # 上一轮是「课件要挂在某门课下」→ 确认时转成 ppt 大纲生成，并沿用最近课程
+        if "课件要挂在" in content:
+            return {
+                "kind": "action",
+                "agent": "workbench-builder",
+                "tool": "workbench.ppt_outline",
+                "args": {"message": text, "contextTitle": "课件大纲"},
+                "confidence": 0.7,
+                "reason": "确认上一轮建议：生成课件大纲",
+                "followup": True,
+            }
+    return None
+
+
 def _followup_intent(message: str, session_id: str, user_id: str = "") -> dict[str, Any] | None:
     """接上一轮：用户说"那课件呢"，指的就是刚才那门课。
 
@@ -201,7 +242,11 @@ def route_node(state: AgentState) -> AgentState:
         result = {"kind": "help", "reply": "这句话我没听懂，换个说法试试。", "confidence": 0.0}
 
     if result["kind"] in ("help", "clarify"):
-        followup = _followup_intent(
+        # 先认「就是这个名字，继续做吧」这种对上一轮建议的确认，再认普通接续语
+        confirmed = _confirm_pending_suggestion(
+            state.get("message", ""), state.get("history") or []
+        )
+        followup = confirmed or _followup_intent(
             state.get("message", ""), state.get("session_id", ""), state.get("user_id", "")
         )
         if followup:
