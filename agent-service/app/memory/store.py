@@ -2678,15 +2678,23 @@ def lock_outer_item(item_id: str, picked: str = "") -> dict[str, Any] | None:
 
 
 def set_outer_generated(
-    item_id: str, generated: str, version: int = 0, snapshot: str = ""
+    item_id: str, generated: str, version: int = 0, snapshot: str = "",
+    feedback_count: int | None = None,
 ) -> dict[str, Any] | None:
     """模式 A：把一次生成结果写回子项并升版本（可带给人看的快照）。"""
     with _lock, _conn() as conn:
-        conn.execute(
-            "UPDATE outer_item SET generated=?, version=?, review_snapshot=?, status='proposed',"
-            " feedback_count=0 WHERE item_id=?",
-            (str(generated)[:8000], int(version), str(snapshot)[:8000], item_id),
-        )
+        if feedback_count is None:
+            conn.execute(
+                "UPDATE outer_item SET generated=?, version=?, review_snapshot=?, status='proposed'"
+                " WHERE item_id=?",
+                (str(generated)[:8000], int(version), str(snapshot)[:8000], item_id),
+            )
+        else:
+            conn.execute(
+                "UPDATE outer_item SET generated=?, version=?, review_snapshot=?, status='proposed',"
+                " feedback_count=? WHERE item_id=?",
+                (str(generated)[:8000], int(version), str(snapshot)[:8000], int(feedback_count), item_id),
+            )
     return get_outer_item(item_id)
 
 

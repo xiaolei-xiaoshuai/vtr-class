@@ -1707,10 +1707,13 @@ onMounted(async () => {
           </div>
         </div>
         <div class="outer-board-right">
-          <div class="outer-board-section-title">结果预览（给人看）</div>
+          <div class="outer-board-section-title">
+            结果预览（给人看）· 第 {{ outerBoard.version || 0 }} 版产物
+            <span class="outer-hint-inline">下面是成品本身，不含过程说明</span>
+          </div>
           <div class="outer-result">
             <div v-for="item in (outerBoard.items || [])" :key="item.seq" class="outer-result-item">
-              <b>{{ item.seq + 1 }}. {{ item.label }}</b>
+              <b>{{ item.seq + 1 }}. {{ item.label }} <span v-if="item.feedbackCount" class="outer-fb-count">已按意见改 {{ item.feedbackCount }} 次</span></b>
               <pre>{{ item.content || item.generated || item.picked || '（还没生成）' }}</pre>
             </div>
           </div>
@@ -1721,7 +1724,10 @@ onMounted(async () => {
         </div>
       </div>
       <div class="outer-feedback">
-        <div class="outer-board-section-title">你的意见（每轮看完结果后填写）</div>
+        <div class="outer-board-section-title">
+          你的意见（每轮看完结果后填写）
+          <span class="outer-hint-inline">提交后将按意见修改上面第 {{ outerBoard.version || 0 }} 版，生成第 {{ (outerBoard.version || 0) + 1 }} 版</span>
+        </div>
         <textarea v-model="outerFeedback" rows="3" class="outer-feedback-input" placeholder="例如：第 3 题换成简单点的，其余保留" />
         <div class="outer-quick">
           <button type="button" @click="outerFeedback = '第 ' + ((outerBoard?.items || []).length || 1) + ' 项太难，换简单点'">太难</button>
@@ -2719,6 +2725,8 @@ onMounted(async () => {
 .outer-board { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 14px; min-height: 340px; }
 .outer-board-left, .outer-board-right { min-width: 0; }
 .outer-board-section-title { font-size: 12px; color: #63708a; font-weight: 700; margin-bottom: 8px; }
+.outer-hint-inline { font-weight: 400; color: #9aa3b5; font-size: 11px; margin-left: 8px; }
+.outer-fb-count { font-weight: 400; color: #2e9b5b; font-size: 10px; margin-left: 6px; }
 .outer-item-row { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 8px; background: #f7f9fc; margin-bottom: 4px; font-size: 12px; }
 .outer-item-row.locked { background: #eaf6ee; }
 .outer-item-seq { flex: none; }

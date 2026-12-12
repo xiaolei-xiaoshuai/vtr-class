@@ -149,15 +149,22 @@ def _batch_task(tool: str, task: dict[str, Any], args: dict[str, Any], state: di
         else:
             instruction = (
                 f"任务目标：{task['title']}\n全局策略：{strategy or ''}\n"
-                f"当前子项：{item['label']}\n当前内容：\n{existing or '（空）'}\n\n"
+                f"当前子项：{item['label']}\n当前产物（这是唯一要修改的对象）：\n{existing or '（空）'}\n\n"
                 f"用户意见：{feedback}\n"
-                "请按用户意见修改这一项：用户满意的保留，只改被指出的问题；"
-                "给出修改后的完整内容，不要只说改了什么。"
+                "请按用户意见修改这份产物：满意的保留，只改被指出的问题。"
             )
+        # 产物内容 = 只给成品本身；过程说明/修改记录放进 process_note，不污染产物
+        system_prompt = (
+            "你是 VTR 教学平台的产物生成助手。\n"
+            "【硬性输出格式】只输出修改后的产物正文：教案就是教案正文，试卷就是题目，PPT 就是逐页内容。\n"
+            "禁止输出：任务执行记录、当前状态、修改说明、我要改什么、「已更新」「根据用户意见」等任何过程性文字。"
+            "这些文字不属于产物，不要写在回答里。\n"
+            "结果自包含、可直接使用；不编造不存在的课程/数据。"
+        )
         try:
             text, _ = llm.chat(
                 [
-                    {"role": "system", "content": "你是 VTR 教学平台的任务执行助手。严格按用户的策略和意见完成子项，结果自包含、可直接使用；不编造不存在的课程/数据。"},
+                    {"role": "system", "content": system_prompt},
                     {"role": "user", "content": instruction},
                 ],
                 max_tokens=900,
@@ -165,9 +172,16 @@ def _batch_task(tool: str, task: dict[str, Any], args: dict[str, Any], state: di
             )
         except llm.ModelUnavailable as exc:
             raise ToolError(f"生成失败（模型不可用）：{exc}", code=503, retryable=True) from exc
-        store.set_outer_generated(str(item["itemId"]), text, version=version, snapshot=text)
+        store.set_outer_generated(
+            str(item["itemId"]), text, version=version, snapshot=text,
+            feedback_count=(int(item.get("feedbackCount") or 0) + 1) if tool == "outer.task_revise" else None,
+        )
         results.append({"seq": item["seq"], "label": item["label"], "content": text})
-        store.add_outer_round(str(item["itemId"]), "system", "generate" if tool == "outer.task_generate" else "revise", text[:500])
+        store.add_outer_round(
+            str(item["itemId"]), "system",
+            "generate" if tool == "outer.task_generate" else "revise",
+            (f"反馈：{feedback[:300]}\n" if feedback else "") + text[:500],
+        )
 
     updated = store.get_outer_task(task_id, owner) or task
     return {
