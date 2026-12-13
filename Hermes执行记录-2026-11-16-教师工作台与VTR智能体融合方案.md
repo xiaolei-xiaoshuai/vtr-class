@@ -5407,3 +5407,31 @@ owner 选定方案 A「一步一屏」，改真实 `AgentView.vue`：
 - 移除旧引擎条（自动推进/自动触发）与底部三按钮并列；意见区不再是常驻主界面。保留「提交意见并修改」能力（从细节区调用）。
 
 **EGO 真机验证**（空间「方案A工作台验证」，截图 `planA-1..5-*.png`）：新任务《二叉树的演讲PPT》3 子项 → setup 屏显示"任务已就绪"+"开始自动完成"，旧三按钮/引擎条已消失；点开始→"系统正在工作/运行中请稍候"；引擎跑完→"轮到你了：看一眼点个头"+定稿/提意见；点提意见→细节展开（子项+结果+校验+意见区）；点定稿→后端 `status=completed/exit=all_done`、弹窗关闭、对话出现核对入口。前端 `npm run build` 通过。
+
+### 96.10 框架层修干净：LoopProfile 六注入点 + 内循环中断（2026-12-13，提交 `d76bd60`）
+
+owner 明确 A 级 Loop 的定义（观察 for/while → for 分 stage → human in the loop 含**内循环问人** → 跨 stage 注入前面所有阶段状态 + 用户反馈 → 质检可省），并要求"先把这个框架修干净了再说"。对照后确认三处缺口：没有 profile 抽象（业务写死进引擎）、缺内循环"问人"、carry_over 只带上阶段产出。本轮只修框架，不接具体业务。
+
+**1）`app/loop_profile.py`（新增）：把业务假设从引擎抽出**
+六注入点：① `loop_type`（for/while）② `stages` ③ `carry_over` ④ `handoff` ⑤ `validate` ⑥ `land`；`profile_for(kind)` 未注册回退 `GENERIC`（保持现有行为），`register()` 留给教案/试卷/学生任务后续各自实现。
+
+**2）carry_over 升级**：从"上一阶段产出"改为——所有已完成阶段状态（阶段N X项达标）+ 上一阶段产出摘要 + **用户最新回复**（`latest_user_reply`，有则注入无则空）。
+
+**3）内循环中断（本轮最重要的补齐）**
+- 系统提示词约定：模型需要人拍板时单独输出 `NEED_HUMAN: <问题>`，不写进产物。
+- 引擎检测到即 `exit_reason=need_human`、写 `pending_question`、**整轮立即停止**（不再继续生成后续子项），问题不落成产物。
+- 新 `reply_to_human()`：回复写入 `latest_user_reply`、清 `pending_question`、恢复 `active`，由 carry_over 注入下一轮后自动续跑。暂停 ≠ 结束。
+- 持久化：`outer_task` 新增 `pending_question` / `latest_user_reply` 两列（自动迁移）。
+
+**4）接线**：工具 `outer.reply_to_human`；API `POST /api/agent/outer/action` 支持 `action=reply`；命令 `/reply <内容>`；`GET outer/engine` 回传 `pendingQuestion`。
+
+**5）修一个预算判断顺序 bug**：`max_iterations=1`（"回答后续跑一轮"用的就是这个）原先会在全达标判断之前命中预算，导致误报 `max_iterations_reached`；把"全部达标→waiting_for_user"判断提到预算判断之前。
+
+**6）前端方案 A 新增 ask 屏**：`outerPhase` 增加 `ask`（进度条第 3 步高亮），显示模型的问题 + 输入框 +「回答并继续」/「先看看细节」；`outerReplyToHuman()` 提交后进入 auto 屏并轮询续跑结果。顺带修两处布局：`.outer-board` 还是旧的两列 grid，把进度条和细节挤进 260px（改回纵向 flex）；进度条文字会换行（加 `white-space: nowrap`）。
+
+**验证**
+- `tests/test_loop_profile.py` 新增 8 例（profile 回退、for/while 判定、carry_over 全阶段+回复、NEED_HUMAN 识别、中断后不落产物、回复注入提示词并续跑、空回复拒绝、`/reply` 路由）。
+- 全量后端 1330 passed；路由评测 225/225；前端 build 通过。
+- EGO 真机（空间「框架修干净验证」14，截图 `loop-ask-1..5-*.png`）：构造 `need_human` 状态 → 工作台显示"系统需要你定一下"+模型问题 → 填「加一道简单版的课后思考题」点回答 → 进入"系统正在工作" → 约 10 秒回到"轮到你了"，产物正文末尾真的出现一道简单版课后思考题（证明回复被 carry_over 注入并被执行）→ 定稿后 `completed/all_done`、弹窗关闭、对话出现核对入口。
+- 未做：业务 profile（教案/试卷/学生任务）仍未注册，试卷的 `questionIds → exam.create` 链路仍待接。
+
