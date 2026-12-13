@@ -5284,3 +5284,36 @@ owner 要求按方案直接实现（三启动方式都用；模式 A 意见可�
 ### 94.3 诚实边界（与 Claude Code agentic loop 的差距）
 
 见本次对话结论：工作台是**人在回路的产物迭代**（人驱动每轮、模型只生成文本、publish 目前仅支持组卷、多 Bot 明确不链式接力），尚不具备自主规划 / 工具执行 + 结果回读验证 / 自动质量校验 / 多 Agent 接力。教学场景的人在回路是有意取舍，但「产物真正落地到考试草稿 / 教案」与「自动校验」是明确缺口。
+
+---
+
+## §95 补齐 agentic 差距三块 + 正式场景测试（2026-12-13，分支 feature/agentic-completion-2026-12-13）
+
+> 用户要求单独开分支、自己实现（停掉 3 个 Orca worker 后由本 agent 完成），补完 §94.3 的三块缺口，并用真实 EGO 浏览器做正式场景测试。原 3 个 worker 均未写代码即被停止，worktree 已清理。
+
+### 95.1 实现（提交 `3d72792` / `3f2699d` / `4a6ac6a`）
+
+- **W1 定稿产物落地**：`outer.task_submit` 后调 `_land_artifact`——出题类（EXAM_PAPER / 标题含卷试题小测）且关联课程 → `exam.create` 空草稿（**不伪造题库 questionId**，只放短摘要避免 description 列截断 500，完整产物仍在 outer_item）；教案/课件类 → `workbench.draft` 待审草稿；通用/无课程 → 只留痕并诚实说明。结果写进 `outer_round(action=land)`，返回 `landing{landed,landingType,landingRef,landingNote}`；前端定稿消息带 Markdown 核对入口（考试草稿 `/exams` / 工作台 `/workbench`）。测试 `test_outer_landing.py` 4 例。
+- **W2 自动校验**：新增 `app/outer_validate.py`——重复题（去题号后归一化比对）、难度声明 vs 可识别标记偏差、主观题缺参考答案、教案结构；只给 warn 不阻断、不自动改产物。item 新增 `validation` 列（ALTER 兼容老库），`outer.task_review` 回传，前端预览区每项显示 ⚠ 提示。测试 `test_outer_validate.py` 9 例。
+- **W3 Bot 之间的多 Agent 协作**：新增 `bot_handoff.relay_execute`（串行调用 `bot.delegate` 多跳、每跳以该 Bot 身份在群里可见）；防失控 `max_hops`=3 / `max_rounds`=5、重复 Bot 检测、结果含"需人确认/歧义/高风险"即暂停交人；新工具 `bot.relay`（R1，走确认卡）+ 自然语言路由「让 A 和 B 接力/协作/配合…」；主图执行节点与回复模板接入。测试 `test_bot_relay.py` 6 例。
+- 本地启动修复：后端 `application.yml` 的 MySQL 密码改为 `${MYSQL_ROOT_PASSWORD:213214}`（本机 `.my.cnf` 值），否则 8080 连不上库。
+
+### 95.2 正式场景测试（EGO 浏览器，任务空间「Agentic补齐场景测试」）
+
+**场景 A 布置试卷全流程**（截图 `sceneA-1..5-*.png`）：
+1. `/loop 出一套《数据结构》期末卷 --mode=batch --n=2` → 确认卡 → 弹窗第 0 版
+2. 按策略生成 → 版本 1，试卷正文干净；**自动校验提示真实出现**：「难度策略声明 简单30%/难70%，识别到简单标记 0/12、难标记 0/12（仅供参考）」「含 3 道主观题，全文未见参考答案/解析」
+3. 提意见「第1题换成更基础的」→ 版本 1→2，显示「已按意见改 1 次」
+4. 「提交」定稿 → 未关联课程时诚实提示「未自动建草稿，产物保留在任务里」
+5. 用 API 给任务关联课程 10 后 submit → **落地成功**：考试草稿 ID 62，`status=DRAFT`，`/api/exams` 回读确认；描述为产物摘要，未自动发布
+
+**场景 B 多 Bot 接力**（截图 `sceneB-*.png`）：
+1. 自然语言「让教学机器人和通知机器人接力整理本周教研活动的要点」→ 路由命中 `bot.relay`，参数 chain/task/maxHops/maxRounds 正确
+2. **R1 确认卡出现**（人在回路）→ 点确认执行
+3. 完成 2 跳「教学机器人 → 通知机器人」，回复「每跳都以该 Bot 身份在群里发消息，可查看轨迹」
+
+### 95.3 验证
+
+- agent-service **1311 passed**（原 1292 + 新增 19）/ 路由评测 **225/225** / 前端 `npm run build` 通过。
+- 真机确认：自动校验只 warn 不误报；定稿落地只建 DRAFT 不发布；接力必经确认卡、到顶/需人即停。
+- 边界：模型生成的题目未自动转成题库题（无法可靠映射 questionId），仍是空卷草稿待人工补题；这是诚实取舍，不假装"已发布试卷"。
