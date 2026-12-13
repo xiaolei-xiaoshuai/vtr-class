@@ -31,7 +31,7 @@ prompt:
     5. 任何写操作仍走确认卡，不自动发布试卷；
     6. 不假装完成：候选为空、课程没关联、任务不存在都要说清楚。
 tools:
-  allow: [outer.*, bot.delegate, question.list, question.detail, course.list, course.detail, exam.create, exam.detail]
+  allow: [outer.*, bot.delegate, bot.relay, question.list, question.detail, course.list, course.detail, exam.create, exam.detail]
   deny: [user.*, auth.*, admin.*, course.create, courseware.upload]
 permissions:
   roles: [TEACHER, ADMIN, SUPER_ADMIN]

@@ -85,6 +85,92 @@ def _task_summary(task: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _land_artifact(
+    task: dict[str, Any], items: list[dict[str, Any]], state: dict[str, Any]
+) -> dict[str, Any]:
+    """定稿后的产物落地（W1）：把模型生成的文本写到 VTR 业务草稿，不发布。
+
+    出题类 → exam.create 空草稿（文本写进 description，不伪造题库 questionId）；
+    教案/课件类 → workbench.draft 待审草稿；通用任务或没关联课程 → 只留痕。
+    任何失败都降级为「只留痕 + 诚实说明」，绝不让定稿本身失败。
+    """
+    title = str(task.get("title") or "")
+    kind = str(task.get("kind") or "")
+    course_id = str(task.get("courseId") or "")
+    joined = "\n\n".join(
+        f"【{i.get('label') or '第' + str(i.get('seq', 0) + 1) + '项'}】\n"
+        f"{i.get('generated') or i.get('picked') or ''}"
+        for i in items
+        if (i.get("generated") or i.get("picked"))
+    ).strip()
+    token = str(state.get("token") or "")
+    is_exam = kind == "EXAM_PAPER" or any(w in title for w in ("卷", "试题", "小测", "考试"))
+
+    try:
+        if is_exam and course_id.isdigit():
+            # 模型生成的题目没有可靠题库 id → 落空卷草稿，把文本放 description 供人核对补充
+            result = call_tool(
+                get_tool("exam.create"),
+                {
+                    "courseId": int(course_id),
+                    "title": title or "外循环生成试卷（待核对）",
+                    "description": joined[:2000],
+                },
+                token,
+            )
+            exam_id = result.get("id") if isinstance(result, dict) else result
+            return {
+                "landed": True,
+                "landingType": "EXAM_DRAFT",
+                "landingRef": str(exam_id or ""),
+                "landingNote": "已建考试草稿（空卷），模型生成的题目写在草稿说明里，需人工核对并补题后再发布。",
+            }
+        if not is_exam:
+            result = call_tool(
+                get_tool("workbench.draft"),
+                {
+                    "title": title or "外循环生成产物（待审核）",
+                    "content": joined[:6000],
+                    "taskType": "LESSON_PLAN" if kind == "LESSON_PLAN" else "GENERIC",
+                },
+                token,
+            )
+            artifact_id = result.get("id") if isinstance(result, dict) else result
+            return {
+                "landed": True,
+                "landingType": "AI_ARTIFACT_DRAFT",
+                "landingRef": str(artifact_id or ""),
+                "landingNote": "已存为 AI 产物草稿待审核，请到工作台核对后再使用。",
+            }
+    except Exception as exc:  # noqa: BLE001 - 落地失败不应让定稿失败
+        return {
+            "landed": False,
+            "landingType": "",
+            "landingRef": "",
+            "landingNote": f"业务草稿写入失败（{type(exc).__name__}），产物已保留在任务里，请手动核对。",
+        }
+    return {
+        "landed": False,
+        "landingType": "",
+        "landingRef": "",
+        "landingNote": (
+            "出题任务未关联课程，未自动建草稿；产物已保留在任务里，请关联课程或手动处理。"
+            if is_exam else "产物已保留在任务里，暂无可自动写入的业务草稿。"
+        ),
+    }
+
+
+def _parse_validation(raw: Any) -> dict[str, Any]:
+    """把 item 里的 validation JSON 解析成 dict；老数据/坏数据给空结构。"""
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw) if isinstance(raw, str) else raw
+        return parsed if isinstance(parsed, dict) else {}
+    except (ValueError, TypeError):
+        return {}
+
+
 def _batch_task(tool: str, task: dict[str, Any], args: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
     """模式 A：一次性生成 / 按意见改 / 给人看的快照。
 
@@ -113,6 +199,7 @@ def _batch_task(tool: str, task: dict[str, Any], args: dict[str, Any], state: di
                     "content": i.get("generated") or i.get("picked") or "（还没生成）",
                     "status": i["status"],
                     "feedbackCount": int(i.get("feedbackCount") or 0),
+                    "validation": _parse_validation(i.get("validation")),
                 }
                 for i in items
             ],
@@ -183,10 +270,14 @@ def _batch_task(tool: str, task: dict[str, Any], args: dict[str, Any], state: di
 
     # 全部子项生成成功后再升版本并写入：避免「第 N 版」已显示但产物还空着
     version = store.bump_outer_version(task_id, owner)
+    from app import outer_validate
+    strategy_for_check = str(task.get("strategy") or "")
     for item, text in generated_texts:
+        validation = outer_validate.validate_artifact(text, str(task.get("kind") or ""), strategy_for_check)
         store.set_outer_generated(
             str(item["itemId"]), text, version=version, snapshot=text,
             feedback_count=(int(item.get("feedbackCount") or 0) + 1) if tool == "outer.task_revise" else None,
+            validation=json.dumps(validation, ensure_ascii=False),
         )
 
     updated = store.get_outer_task(task_id, owner) or task
@@ -264,14 +355,21 @@ def execute(tool: str, args: dict[str, Any], state: dict[str, Any]) -> dict[str,
             raise ToolError("还没有产物内容，先生成再定稿。", code=400)
         ok = store.set_outer_task_status(str(t["taskId"]), owner, "completed")
         final = store.get_outer_task(str(t["taskId"]), owner) or t
+        # W1：定稿后把产物落到 VTR 业务草稿（不发布），失败也降级为只留痕
+        landing = _land_artifact(final, items, state)
         store.add_outer_round(
             str(items[0]["itemId"]), "user", "submit",
-            f"定稿于第 {final.get('currentVersion') or 0} 版",
+            f"定稿于第 {final.get('currentVersion') or 0} 版；落地：{landing['landingType'] or '留痕'} "
+            f"- {landing['landingNote']}",
+        )
+        store.add_outer_round(
+            str(items[0]["itemId"]), "system", "land", json.dumps(landing, ensure_ascii=False)
         )
         return {
             "submitted": bool(ok),
             "status": "completed" if ok else str(final.get("status") or ""),
             "version": int(final.get("currentVersion") or 0),
+            "landing": landing,
             **_task_summary(final),
         }
 

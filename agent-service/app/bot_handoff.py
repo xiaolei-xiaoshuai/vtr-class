@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from typing import Any
 
@@ -65,6 +66,98 @@ def _system_prompt(bot: dict[str, Any]) -> str:
 
 def _model_name(bot: dict[str, Any]) -> str:
     return str(bot.get("model") or "")
+
+
+def relay_execute(args: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
+    """Bot 之间的多 Agent 协作：串行接力 + 防失控 + 人工接管点。
+
+    - chain：Bot 名字/botId 的有序列表（≥2 才是接力）。
+    - 每跳用 bot_handoff.execute 以该 Bot 身份执行并广播，结果作为下一跳的任务书输入。
+    - max_hops（最多接力跳数）、max_rounds（最多总轮次）防失控；到顶停下交人。
+    - 人工接管点：结果里出现明确「需人确认/歧义/高风险」信号就暂停，交给人（不自动继续）。
+    - 绝不无人值守无限循环：到顶或需人处理即停。
+    """
+    chain = args.get("chain") or []
+    if isinstance(chain, str):
+        chain = [c.strip() for c in chain.split(",") if c.strip()]
+    if not isinstance(chain, list) or len(chain) < 2:
+        raise ToolError("接力需要至少两个 Bot：chain 例如「调研机器人,写作机器人」。", code=400)
+    try:
+        max_hops = int(args.get("maxHops") or 3)
+        max_rounds = int(args.get("maxRounds") or 5)
+    except (ValueError, TypeError):
+        raise ToolError("maxHops / maxRounds 要是数字。", code=400)
+    max_hops = max(2, min(max_hops, 10))
+    max_rounds = max(1, min(max_rounds, 20))
+
+    task = str(args.get("task") or "").strip()
+    if len(task) < 4:
+        raise ToolError("任务书太短，写清目标、约束和输入。", code=400)
+
+    relays: list[dict[str, Any]] = []
+    current_input = task
+    paused = False
+    pause_reason = ""
+    stopped_by = "complete"
+    seen: set[str] = set()
+
+    for idx, target in enumerate(chain[:max_hops]):
+        key = str(target).strip().lower()
+        if key in seen:
+            paused = True
+            pause_reason = f"接力链里「{target}」重复出现，已停下交给人确认是否继续。"
+            stopped_by = "human"
+            break
+        seen.add(key)
+
+        hop_task = (
+            f"{current_input}\n\n【接力上下文】这是第 {idx + 1} 跳；前序结果：\n"
+            f"{relays[-1]['result'][:1200] if relays else '（无，你是第一跳）'}"
+        ) if idx > 0 else current_input
+
+        try:
+            step = execute(
+                "bot.delegate",
+                {"targetBot": target, "task": hop_task,
+                 "sessionId": args.get("sessionId"), "threadId": args.get("threadId")},
+                state,
+            )
+        except ToolError as exc:
+            paused = True
+            pause_reason = f"第 {idx + 1} 跳「{target}」执行失败：{exc.message}；已停下交给人。"
+            stopped_by = "human"
+            break
+        relays.append({
+            "hop": idx + 1, "fromBot": step.get("fromBot"), "toBot": step.get("toBot"),
+            "toBotId": step.get("toBotId"), "result": step.get("result"),
+            "messageId": step.get("messageId"),
+        })
+        current_input = step.get("result") or ""
+
+        # 人工接管点：结果明确要求人决策/确认就暂停，不自动继续
+        if re.search(r"需要(人|您|教师)(确认|决定|决策|审批)|请(人|您|教师)(确认|决定)|歧义|高风险", str(current_input)):
+            paused = True
+            pause_reason = f"第 {idx + 1} 跳「{target}」的结果需要人处理，已暂停交给人。"
+            stopped_by = "human"
+            break
+        if idx + 1 >= max_rounds:
+            paused = True
+            pause_reason = f"已达 max_rounds={max_rounds}，停下交给人。"
+            stopped_by = "max_rounds"
+            break
+
+    if len(chain) > max_hops and not paused:
+        paused = True
+        pause_reason = f"接力链长度 {len(chain)} 超过 max_hops={max_hops}，其余 Bot 未执行，已停下交给人。"
+        stopped_by = "max_hops"
+
+    return {
+        "relayId": f"rl_{uuid.uuid4().hex[:12]}",
+        "chain": chain, "maxHops": max_hops, "maxRounds": max_rounds,
+        "relays": relays, "hops": len(relays),
+        "paused": paused, "pauseReason": pause_reason, "stoppedBy": stopped_by,
+        "sessionId": str(args.get("sessionId") or state.get("session_id") or ""),
+    }
 
 
 def execute(tool_name: str, args: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:

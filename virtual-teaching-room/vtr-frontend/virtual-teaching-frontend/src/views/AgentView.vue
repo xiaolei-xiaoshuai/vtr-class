@@ -467,10 +467,20 @@ async function outerSubmitFinal() {
       taskId: outerBoard.value.taskId, action: 'submit'
     })
     if (d.board) outerBoard.value = d.board
+    const landing = d.result?.landing
     showToast(d.board?.status === 'completed' ? '已定稿，任务完成' : '已提交，请等待完成')
     if (d.board?.status === 'completed') {
       outerBoardOpen.value = false
-      pushMessage('assistant', `外循环任务《${outerBoard.value?.title || ''}》已定稿（第 ${outerBoard.value?.version || 0} 版）。`).done = true
+      let msg = `外循环任务《${outerBoard.value?.title || ''}》已定稿（第 ${outerBoard.value?.version || 0} 版）。`
+      if (landing?.landed) {
+        const link = landing.landingType === 'EXAM_DRAFT'
+          ? '[去核对考试草稿](/exams)'
+          : '[去工作台核对](/workbench)'
+        msg += `\n${landing.landingNote} ${link}`
+      } else if (landing?.landingNote) {
+        msg += `\n${landing.landingNote}`
+      }
+      pushMessage('assistant', msg).done = true
     }
   } catch (error) { showToast(error?.message || '提交失败') } finally { outerBusy.value = false }
 }
@@ -1730,6 +1740,10 @@ onMounted(async () => {
             <div v-for="item in (outerBoard.items || [])" :key="item.seq" class="outer-result-item">
               <b>{{ item.seq + 1 }}. {{ item.label }} <span v-if="item.feedbackCount" class="outer-fb-count">已按意见改 {{ item.feedbackCount }} 次</span></b>
               <pre>{{ item.content || item.generated || item.picked || '（还没生成）' }}</pre>
+              <div v-if="item.validation?.warns?.length" class="outer-validation">
+                <span v-for="(w, wi) in item.validation.warns" :key="wi" class="outer-warn">⚠ {{ w }}</span>
+              </div>
+              <div v-else-if="item.validation?.note" class="outer-validation-note">{{ item.validation.note }}</div>
             </div>
           </div>
           <div v-if="outerBoard.mode === 'BATCH'" class="outer-generate-bar">
@@ -2738,6 +2752,9 @@ onMounted(async () => {
 .outer-board-section-title { font-size: 12px; color: #63708a; font-weight: 700; margin-bottom: 8px; }
 .outer-hint-inline { font-weight: 400; color: #9aa3b5; font-size: 11px; margin-left: 8px; }
 .outer-fb-count { font-weight: 400; color: #2e9b5b; font-size: 10px; margin-left: 6px; }
+.outer-validation { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; }
+.outer-warn { font-size: 11px; color: #b26a00; background: #fff7e6; border: 1px solid #ffe0a3; border-radius: 4px; padding: 2px 7px; }
+.outer-validation-note { margin-top: 6px; font-size: 11px; color: #9aa3b5; }
 .outer-item-row { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 8px; background: #f7f9fc; margin-bottom: 4px; font-size: 12px; }
 .outer-item-row.locked { background: #eaf6ee; }
 .outer-item-seq { flex: none; }

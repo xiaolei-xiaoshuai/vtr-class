@@ -337,6 +337,9 @@ def init() -> None:
             conn.execute("ALTER TABLE outer_item ADD COLUMN review_snapshot TEXT NOT NULL DEFAULT ''")
         if "feedback_count" not in item_cols:
             conn.execute("ALTER TABLE outer_item ADD COLUMN feedback_count INTEGER NOT NULL DEFAULT 0")
+        # W2：自动校验结果（JSON 文本，只给提示）
+        if "validation" not in item_cols:
+            conn.execute("ALTER TABLE outer_item ADD COLUMN validation TEXT NOT NULL DEFAULT ''")
         conn.execute("DROP INDEX IF EXISTS idx_model_usage_run")
         if "confirm_stage" not in cols:
             conn.execute("ALTER TABLE pending_action ADD COLUMN confirm_stage TEXT")
@@ -2575,6 +2578,7 @@ def outer_items(task_id: str) -> list[dict[str, Any]]:
                 "generated": r["generated"] if "generated" in r.keys() else "",
                 "reviewSnapshot": r["review_snapshot"] if "review_snapshot" in r.keys() else "",
                 "feedbackCount": int(r["feedback_count"]) if "feedback_count" in r.keys() else 0,
+                "validation": r["validation"] if "validation" in r.keys() else "",
             }
         )
     return out
@@ -2679,22 +2683,20 @@ def lock_outer_item(item_id: str, picked: str = "") -> dict[str, Any] | None:
 
 def set_outer_generated(
     item_id: str, generated: str, version: int = 0, snapshot: str = "",
-    feedback_count: int | None = None,
+    feedback_count: int | None = None, validation: str = "",
 ) -> dict[str, Any] | None:
     """模式 A：把一次生成结果写回子项并升版本（可带给人看的快照）。"""
     with _lock, _conn() as conn:
-        if feedback_count is None:
-            conn.execute(
-                "UPDATE outer_item SET generated=?, version=?, review_snapshot=?, status='proposed'"
-                " WHERE item_id=?",
-                (str(generated)[:8000], int(version), str(snapshot)[:8000], item_id),
-            )
-        else:
-            conn.execute(
-                "UPDATE outer_item SET generated=?, version=?, review_snapshot=?, status='proposed',"
-                " feedback_count=? WHERE item_id=?",
-                (str(generated)[:8000], int(version), str(snapshot)[:8000], int(feedback_count), item_id),
-            )
+        sets = "generated=?, version=?, review_snapshot=?, status='proposed'"
+        params: list[Any] = [str(generated)[:8000], int(version), str(snapshot)[:8000]]
+        if feedback_count is not None:
+            sets += ", feedback_count=?"
+            params.append(int(feedback_count))
+        if validation:
+            sets += ", validation=?"
+            params.append(str(validation)[:2000])
+        params.append(item_id)
+        conn.execute(f"UPDATE outer_item SET {sets} WHERE item_id=?", params)
     return get_outer_item(item_id)
 
 
@@ -2712,6 +2714,7 @@ def get_outer_item(item_id: str) -> dict[str, Any] | None:
         "generated": r["generated"] if "generated" in r.keys() else "",
         "reviewSnapshot": r["review_snapshot"] if "review_snapshot" in r.keys() else "",
         "feedbackCount": int(r["feedback_count"]) if "feedback_count" in r.keys() else 0,
+        "validation": r["validation"] if "validation" in r.keys() else "",
     }
 
 

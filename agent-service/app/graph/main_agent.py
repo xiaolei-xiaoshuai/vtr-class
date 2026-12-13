@@ -1117,7 +1117,7 @@ def _prepare_action(
             state["status"] = "DONE"
             return None
 
-    if tool_name == "bot.delegate":
+    if tool_name in ("bot.delegate", "bot.relay"):
         return normalize_args(spec, raw_args)
 
     if tool_name.startswith("outer."):
@@ -5008,6 +5008,10 @@ def _execute_write_action(
         from app import bot_handoff
 
         return bot_handoff.execute(tool_name, args, state)
+    if tool_name == "bot.relay":
+        from app import bot_handoff
+
+        return bot_handoff.relay_execute(args, state)
 
     brief = TaskBrief(
         task_id=_task_id(state, f"w{index}"),
@@ -7614,6 +7618,19 @@ def _compose_reply(state: AgentState) -> str:
         return (
             f"已把任务书交给「{info.get('toBot', '')}」（用 {info.get('model', '')} 模型执行）。"
             f"它的结果已作为一条消息发回本会话，可直接查看。"
+        )
+    if tool == "bot.relay":
+        info = data if isinstance(data, dict) else {}
+        hops = info.get("hops") or 0
+        chain = " → ".join(str(c) for c in (info.get("chain") or []))
+        tail = ""
+        if info.get("paused"):
+            tail = f" 已停下交给人处理：{info.get('pauseReason') or ''}"
+        elif info.get("stoppedBy") == "max_hops":
+            tail = f" 已达接力上限（max_hops={info.get('maxHops')}），剩余交给人。"
+        return (
+            f"Bot 之间的多 Agent 协作完成 {hops} 跳：{chain}。"
+            f"每跳都以该 Bot 身份在群里发消息，可查看轨迹。{tail}"
         )
 
     if tool.startswith("outer."):

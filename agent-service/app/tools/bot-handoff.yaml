@@ -12,3 +12,15 @@ tools:
     body: [targetBot, task, sessionId]
     required: [targetBot, task]
     response_hint: 返回交接结果（handoffId / toBot / model / result）。task 必须自包含：目标、约束、需要的输入都写清楚，因为 B 看不到 A 的对话
+
+  - name: bot.relay
+    description: Bot 之间的多 Agent 协作：按任务书把活依次交给多个 Bot 接力，每一步以该 Bot 身份在群里可见；遇到写操作/歧义/高风险就暂停交给人，带 max_hops/max_rounds 防失控
+    risk: R1
+    method: POST
+    path: /local/bot/relay
+    body: [chain, task, sessionId, maxHops, maxRounds]
+    required: [chain, task]
+    defaults:
+      maxHops: 3
+      maxRounds: 5
+    response_hint: 返回接力轨迹 relays[]（每跳 fromBot/toBot/result）、paused（是否暂停交人）、pauseReason、stoppedBy（max_hops/max_rounds/human/complete）。chain 是 Bot 名字或 botId 的有序列表；每跳结果自动作为下一跳的输入，人在回路

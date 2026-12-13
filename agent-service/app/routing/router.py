@@ -6645,8 +6645,44 @@ def extract_bot_delegate_request(text: str) -> dict[str, Any] | None:
     }
 
 
+_RELAY_RE = re.compile(
+    r"^(?:请|让|叫)?\s*(.{2,10}?(?:机器人|助手|小助|[Bb][Oo][Tt])|.{2,8}?)"
+    r"\s*(?:和|与|跟|、|,|，)\s*(.{2,10}?(?:机器人|助手|小助|[Bb][Oo][Tt])|.{2,8}?)"
+    r"\s*(?:接力|协作|配合|依次|先后|串起来)"
+    r"\s*(?:帮我|帮忙|替我|去|给|为|做|处理|写|查|生成|完成|梳理|整理|总结)?\s*[:：,，]?\s*(.*)$"
+)
+
+
+def extract_bot_relay_request(text: str) -> dict[str, Any] | None:
+    """识别「Bot 之间的多 Agent 协作」：两个 Bot 接力/协作/配合做一件事。"""
+    m = _RELAY_RE.match((text or "").strip())
+    if not m:
+        return None
+    a, b, task = m.group(1).strip(), m.group(2).strip(), m.group(3).strip()
+    if len(task) < 4:
+        return {
+            "kind": "clarify",
+            "reply": f"要让「{a}」和「{b}」接力做什么？请写清任务目标与约束。",
+            "confidence": 1.0,
+            "reason": "Bot 接力：任务不完整",
+        }
+    return {
+        "kind": "action",
+        "agent": "outer-builder",
+        "tool": "bot.relay",
+        "args": {"chain": [a, b], "task": task},
+        "confidence": 0.82,
+        "reason": f"Bot 之间的多 Agent 协作：{a} → {b}",
+    }
+
+
 def route(message: str, attachment_names: list[str] | None = None, role: str | None = None) -> dict[str, Any]:
     text = (message or "").strip()
+
+    # Bot 之间的多 Agent 协作：两个 Bot 接力/协作/配合，优先于单次交接
+    relayed = extract_bot_relay_request(text)
+    if relayed:
+        return relayed
 
     # /loop 显式启动外循环：/loop <目标> [--mode=batch|step] [--items=...] [--n=N] [--ratio=...]
     if text.startswith("/loop"):
