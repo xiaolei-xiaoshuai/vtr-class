@@ -340,6 +340,26 @@ def init() -> None:
         # W2：自动校验结果（JSON 文本，只给提示）
         if "validation" not in item_cols:
             conn.execute("ALTER TABLE outer_item ADD COLUMN validation TEXT NOT NULL DEFAULT ''")
+        # 真正的外循环（True Outer Loop）：半自动引擎字段（ALTER 兼容老库）
+        task_cols2 = {row["name"] for row in conn.execute("PRAGMA table_info(outer_task)")}
+        for col, ddl in (
+            ("max_rounds", "INTEGER NOT NULL DEFAULT 5"),
+            ("exit_reason", "TEXT NOT NULL DEFAULT ''"),
+            ("auto_tick", "INTEGER NOT NULL DEFAULT 0"),
+            ("current_stage", "INTEGER NOT NULL DEFAULT 1"),
+        ):
+            if col not in task_cols2:
+                conn.execute(f"ALTER TABLE outer_task ADD COLUMN {col} {ddl}")
+        item_cols2 = {row["name"] for row in conn.execute("PRAGMA table_info(outer_item)")}
+        for col, ddl in (
+            ("stage", "INTEGER NOT NULL DEFAULT 1"),
+            ("acceptance", "TEXT NOT NULL DEFAULT '[]'"),
+            ("done", "INTEGER NOT NULL DEFAULT 0"),
+            ("round_no", "INTEGER NOT NULL DEFAULT 0"),
+            ("instruction", "TEXT NOT NULL DEFAULT ''"),
+        ):
+            if col not in item_cols2:
+                conn.execute(f"ALTER TABLE outer_item ADD COLUMN {col} {ddl}")
         conn.execute("DROP INDEX IF EXISTS idx_model_usage_run")
         if "confirm_stage" not in cols:
             conn.execute("ALTER TABLE pending_action ADD COLUMN confirm_stage TEXT")
@@ -2445,6 +2465,8 @@ def create_outer_task(
     item_labels: list[str] | None = None,
     mode: str = "STEP",
     strategy: str = "",
+    max_rounds: int = 5,
+    auto_tick: bool = False,
 ) -> dict[str, Any]:
     """建一个外循环任务 + 它的有序子项。labels 为空时建一个默认项。"""
     task_id = "ot_" + uuid.uuid4().hex[:16]
@@ -2455,8 +2477,9 @@ def create_outer_task(
     with _lock, _conn() as conn:
         conn.execute(
             "INSERT INTO outer_task(task_id, owner_id, session_id, kind, course_id, title,"
-            " status, current_index, created_at, updated_at, mode, strategy)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            " status, current_index, created_at, updated_at, mode, strategy,"
+            " max_rounds, auto_tick, current_stage)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 task_id,
                 owner_id,
@@ -2470,6 +2493,9 @@ def create_outer_task(
                 now,
                 str(mode or "STEP").upper()[:20],
                 str(strategy or "")[:1000],
+                max(1, min(int(max_rounds or 5), 20)),
+                1 if auto_tick else 0,
+                1,
             ),
         )
         for seq, label in enumerate(labels):
@@ -2499,6 +2525,10 @@ def _outer_task_row(row: sqlite3.Row) -> dict[str, Any]:
         "mode": row["mode"] if "mode" in row.keys() else "STEP",
         "strategy": row["strategy"] if "strategy" in row.keys() else "",
         "currentVersion": int(row["current_version"]) if "current_version" in row.keys() else 0,
+        "maxRounds": int(row["max_rounds"]) if "max_rounds" in row.keys() else 5,
+        "exitReason": row["exit_reason"] if "exit_reason" in row.keys() else "",
+        "autoTick": bool(row["auto_tick"]) if "auto_tick" in row.keys() else False,
+        "currentStage": int(row["current_stage"]) if "current_stage" in row.keys() else 1,
         "createdAt": row["created_at"],
         "updatedAt": row["updated_at"],
     }
@@ -2556,6 +2586,71 @@ def set_outer_task_status(task_id: str, owner_id: str, status: str) -> bool:
         return cur.rowcount > 0
 
 
+def set_outer_task_engine(
+    task_id: str, owner_id: str = "", *,
+    auto_tick: bool | None = None, max_rounds: int | None = None,
+    exit_reason: str | None = None, current_stage: int | None = None,
+    status: str | None = None,
+) -> dict[str, Any] | None:
+    """真正的外循环：更新任务级引擎字段（只更新传入的键）。"""
+    sets, params = [], []
+    if auto_tick is not None:
+        sets.append("auto_tick=?"); params.append(1 if auto_tick else 0)
+    if max_rounds is not None:
+        sets.append("max_rounds=?"); params.append(max(1, min(int(max_rounds), 20)))
+    if exit_reason is not None:
+        sets.append("exit_reason=?"); params.append(str(exit_reason)[:60])
+    if current_stage is not None:
+        sets.append("current_stage=?"); params.append(max(1, int(current_stage)))
+    if status is not None:
+        sets.append("status=?"); params.append(str(status)[:20])
+    if not sets:
+        return get_outer_task(task_id, owner_id)
+    sets.append("updated_at=?"); params.append(time.time())
+    params.extend([task_id])
+    sql = f"UPDATE outer_task SET {', '.join(sets)} WHERE task_id=?"
+    if owner_id:
+        sql += " AND owner_id=?"
+        params.append(owner_id)
+    with _lock, _conn() as conn:
+        conn.execute(sql, params)
+    return get_outer_task(task_id, owner_id)
+
+
+def set_outer_item_engine(
+    item_id: str, *, stage: int | None = None, acceptance: list[str] | None = None,
+    done: bool | None = None, round_no: int | None = None, instruction: str | None = None,
+) -> dict[str, Any] | None:
+    """真正的外循环：更新子项级引擎字段（完成度/阶段/迭代轮次/验收条件/提示词）。"""
+    sets, params = [], []
+    if stage is not None:
+        sets.append("stage=?"); params.append(max(1, int(stage)))
+    if acceptance is not None:
+        sets.append("acceptance=?"); params.append(json.dumps(list(acceptance), ensure_ascii=False)[:2000])
+    if done is not None:
+        sets.append("done=?"); params.append(1 if done else 0)
+    if round_no is not None:
+        sets.append("round_no=?"); params.append(max(0, int(round_no)))
+    if instruction is not None:
+        sets.append("instruction=?"); params.append(str(instruction)[:4000])
+    if not sets:
+        return get_outer_item(item_id)
+    with _lock, _conn() as conn:
+        conn.execute(f"UPDATE outer_item SET {', '.join(sets)} WHERE item_id=?", params + [item_id])
+    return get_outer_item(item_id)
+
+
+def list_auto_tick_tasks(limit: int = 20) -> list[dict[str, Any]]:
+    """自动触发扫描：取 auto_tick=1 且未结束的任务（跨用户，后台定时用）。"""
+    with _lock, _conn() as conn:
+        rows = conn.execute(
+            "SELECT * FROM outer_task WHERE auto_tick=1 AND status IN ('active','paused')"
+            " AND exit_reason NOT IN ('all_done','completed') ORDER BY updated_at DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [_outer_task_row(r) for r in rows]
+
+
 def outer_items(task_id: str) -> list[dict[str, Any]]:
     with _lock, _conn() as conn:
         rows = conn.execute(
@@ -2579,6 +2674,11 @@ def outer_items(task_id: str) -> list[dict[str, Any]]:
                 "reviewSnapshot": r["review_snapshot"] if "review_snapshot" in r.keys() else "",
                 "feedbackCount": int(r["feedback_count"]) if "feedback_count" in r.keys() else 0,
                 "validation": r["validation"] if "validation" in r.keys() else "",
+                "stage": int(r["stage"]) if "stage" in r.keys() else 1,
+                "acceptance": json.loads(r["acceptance"]) if "acceptance" in r.keys() and r["acceptance"] else [],
+                "done": bool(r["done"]) if "done" in r.keys() else False,
+                "roundNo": int(r["round_no"]) if "round_no" in r.keys() else 0,
+                "instruction": r["instruction"] if "instruction" in r.keys() else "",
             }
         )
     return out
@@ -2715,6 +2815,11 @@ def get_outer_item(item_id: str) -> dict[str, Any] | None:
         "reviewSnapshot": r["review_snapshot"] if "review_snapshot" in r.keys() else "",
         "feedbackCount": int(r["feedback_count"]) if "feedback_count" in r.keys() else 0,
         "validation": r["validation"] if "validation" in r.keys() else "",
+        "stage": int(r["stage"]) if "stage" in r.keys() else 1,
+        "acceptance": json.loads(r["acceptance"]) if "acceptance" in r.keys() and r["acceptance"] else [],
+        "done": bool(r["done"]) if "done" in r.keys() else False,
+        "roundNo": int(r["round_no"]) if "round_no" in r.keys() else 0,
+        "instruction": r["instruction"] if "instruction" in r.keys() else "",
     }
 
 

@@ -24,6 +24,22 @@ tools:
     body: [taskId]
     response_hint: 任务摘要；不指定 taskId 时取当前用户最近一个 active 任务
 
+  - name: outer.task_config
+    description: 配置真正的外循环参数：阶段（stage）、验收条件（acceptance）、while 迭代上限（maxRounds）、自动触发（autoTick）
+    risk: R1
+    method: POST
+    path: /local/outer/task/config
+    body: [taskId, itemId, stage, acceptance, maxRounds, autoTick, instruction]
+    response_hint: 配置某个子项的阶段/验收条件/提示词，或任务级的迭代上限与自动触发开关；acceptance 是条件列表如 ["无重复题","主观题带答案"]
+
+  - name: outer.task_run
+    description: 运行真正的外循环引擎：for 遍历子项 + while 反复改到达标；产出/校验/阶段推进自动，写操作/需人决策停在 waiting_for_user 交人
+    risk: R1
+    method: POST
+    path: /local/outer/task/run
+    body: [taskId]
+    response_hint: 返回 exit_reason（all_done/waiting_for_user/max_rounds_reached/stuck）、各子项完成度、当前阶段、needsLand（停在写操作前等人确认）。本地模型慢，异步执行前端轮询
+
   - name: outer.task_pause
     description: 暂停一个外循环任务
     risk: R2

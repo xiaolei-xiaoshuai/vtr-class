@@ -72,6 +72,10 @@ def _task_summary(task: dict[str, Any]) -> dict[str, Any]:
         "lockedCount": len(locked),
         "currentIndex": idx,
         "current": current,
+        "maxRounds": int(task.get("maxRounds") or 5),
+        "exitReason": str(task.get("exitReason") or ""),
+        "autoTick": bool(task.get("autoTick")),
+        "currentStage": int(task.get("currentStage") or 1),
         "items": [
             {
                 "seq": i["seq"],
@@ -206,6 +210,10 @@ def _batch_task(tool: str, task: dict[str, Any], args: dict[str, Any], state: di
                     "status": i["status"],
                     "feedbackCount": int(i.get("feedbackCount") or 0),
                     "validation": _parse_validation(i.get("validation")),
+                    "stage": int(i.get("stage") or 1),
+                    "done": bool(i.get("done")),
+                    "roundNo": int(i.get("roundNo") or 0),
+                    "acceptance": i.get("acceptance") or [],
                 }
                 for i in items
             ],
@@ -350,6 +358,49 @@ def execute(tool: str, args: dict[str, Any], state: dict[str, Any]) -> dict[str,
 
     if tool == "outer.task_status":
         return _task_summary(_task(state, args))
+
+    if tool == "outer.task_config":
+        t = _task(state, args)
+        tid, owner = str(t["taskId"]), _owner(state)
+        changed: dict[str, Any] = {}
+        task_kwargs: dict[str, Any] = {}
+        for key, field in (("maxRounds", "max_rounds"), ("autoTick", "auto_tick"),
+                           ("exitReason", "exit_reason"), ("currentStage", "current_stage")):
+            if key in args and args[key] is not None:
+                val = args[key]
+                if key == "autoTick":
+                    val = str(val).lower() in ("1", "true", "yes", "on")
+                task_kwargs[field] = val
+                changed[key] = val
+        if task_kwargs:
+            store.set_outer_task_engine(tid, owner, **task_kwargs)
+        item_id = str(args.get("itemId") or "")
+        if item_id:
+            item_kwargs: dict[str, Any] = {}
+            if "stage" in args and args["stage"] is not None:
+                item_kwargs["stage"] = int(args["stage"])
+            if "acceptance" in args and args["acceptance"] is not None:
+                acc = args["acceptance"]
+                if isinstance(acc, str):
+                    acc = [s.strip() for s in re.split(r"[,，、]", acc) if s.strip()]
+                item_kwargs["acceptance"] = list(acc)
+            if "instruction" in args and args["instruction"] is not None:
+                item_kwargs["instruction"] = str(args["instruction"])
+            if item_kwargs:
+                store.set_outer_item_engine(item_id, **item_kwargs)
+                changed.update(item_kwargs)
+        return {"configured": True, "changes": changed, **_task_summary(store.get_outer_task(tid, owner) or t)}
+
+    if tool == "outer.task_run":
+        from app import outer_engine
+        t = _task(state, args)
+        wall_cap = float(args.get("wallCapS") or 0)
+        max_iters = int(args.get("maxIterations") or 0)
+        result = outer_engine.run_engine(
+            str(t["taskId"]), _owner(state), state,
+            wall_cap_s=wall_cap, max_iterations=max_iters,
+        )
+        return {"ran": True, **result}
 
     if tool in ("outer.task_generate", "outer.task_revise", "outer.task_review"):
         return _batch_task(tool, _task(state, args), args, state)

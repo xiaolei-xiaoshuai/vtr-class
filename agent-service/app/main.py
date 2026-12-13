@@ -47,6 +47,14 @@ def _start_report_scheduler() -> None:
     start_report_scheduler()
 
 
+@app.on_event("startup")
+def _start_outer_auto_tick() -> None:
+    """真正的外循环：可选自动触发调度（默认关，VTR_OUTER_AUTO_TICK=1 开）。"""
+    from app.outer_auto_tick import start as start_outer_auto_tick
+
+    start_outer_auto_tick()
+
+
 class GroupCreateRequest(BaseModel):
     title: str = Field(default="", max_length=40)
     kind: str = Field(default="group", max_length=20)
@@ -1185,14 +1193,21 @@ def outer_action(body: dict[str, Any], authorization: str | None = Header(defaul
         "outer.task_generate" if action == "generate"
         else "outer.task_revise" if action == "revise"
         else "outer.task_submit" if action == "submit"
+        else "outer.task_config" if action == "config"
+        else "outer.task_run" if action == "run"
         else ""
     )
     if not tool:
         raise HTTPException(status_code=400, detail="未知的外循环动作")
+    state = {"user_id": owner, "session_id": str(body.get("sessionId") or ""), "token": token}
+    if tool == "outer.task_config":
+        result = outer_loop.execute(tool, {k: v for k, v in body.items() if k != "action"}, state)
+        board = outer_loop.execute("outer.task_review", {"taskId": str(body.get("taskId") or "")}, state)
+        return {"result": result, "board": board}
     if tool == "outer.task_submit":
         from app import outer_loop as _ol
         result = _ol.execute(tool, {k: v for k, v in body.items() if k != "action"},
-                             {"user_id": owner, "session_id": str(body.get("sessionId") or ""), "token": token})
+                             state)
         board = _ol.execute("outer.task_review", {"taskId": str(body.get("taskId") or "")},
                             {"user_id": owner, "session_id": str(body.get("sessionId") or "")})
         return {"result": result, "board": board}
@@ -1200,7 +1215,6 @@ def outer_action(body: dict[str, Any], authorization: str | None = Header(defaul
     import threading
 
     args = {k: v for k, v in body.items() if k != "action"}
-    state = {"user_id": owner, "session_id": str(body.get("sessionId") or ""), "token": token}
 
     def work() -> None:
         try:
@@ -1211,6 +1225,39 @@ def outer_action(body: dict[str, Any], authorization: str | None = Header(defaul
 
     threading.Thread(target=work, daemon=True, name="outer-action").start()
     return {"started": True, "taskId": str(body.get("taskId") or "")}
+
+
+@app.get("/api/agent/outer/engine")
+def outer_engine_status(taskId: str = "", authorization: str | None = Header(default=None)):
+    """真正的外循环引擎状态：完成度 / 阶段 / 退出原因 / 各轮次回填摘要。"""
+    token = _require_token(authorization)
+    owner = _user_key(token)
+    from app.memory import store
+    task = None
+    if taskId:
+        task = store.get_outer_task(taskId, owner)
+    if task is None:
+        task = store.active_outer_task(owner)
+    if task is None:
+        raise HTTPException(status_code=404, detail="没有外循环任务")
+    items = store.outer_items(str(task["taskId"]))
+    backfills = []
+    for it in items:
+        raw = it.get("instruction") or ""
+        if "【阶段上下文" in raw or "【上一轮未达标" in raw:
+            backfills.append({"seq": it["seq"], "label": it["label"], "snippet": raw[:600]})
+    return {
+        "taskId": task["taskId"], "title": task["title"], "status": task["status"],
+        "exitReason": task.get("exitReason") or "", "currentStage": int(task.get("currentStage") or 1),
+        "maxRounds": int(task.get("maxRounds") or 5), "autoTick": bool(task.get("autoTick")),
+        "items": [
+            {"seq": it["seq"], "label": it["label"], "stage": int(it.get("stage") or 1),
+             "done": bool(it.get("done")), "roundNo": int(it.get("roundNo") or 0),
+             "acceptance": it.get("acceptance") or [], "content": it.get("generated") or ""}
+            for it in items
+        ],
+        "backfills": backfills,
+    }
 
 
 @app.get("/api/agent/sessions")

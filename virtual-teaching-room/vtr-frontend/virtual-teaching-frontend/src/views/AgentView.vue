@@ -30,6 +30,8 @@ const outerBoard = ref(null)
 const outerBoardOpen = ref(false)
 const outerBusy = ref(false)
 const outerFeedback = ref('')
+const outerEngine = ref(null)
+const outerEnginePolling = ref(false)
 const createOpen = ref(false)
 const createKind = ref('bot')
 const editingBotId = ref('')
@@ -422,6 +424,7 @@ async function loadOuterBoard() {
     const d = await apiGet(`/agent-api/api/agent/outer/board?taskId=${encodeURIComponent(outerBoard.value.taskId)}`)
     if (d.board) outerBoard.value = d.board
   } catch (error) { /* 静默 */ }
+  await loadOuterEngine()
 }
 async function pollOuterBoard(baseVersion) {
   for (let i = 0; i < 180; i++) {
@@ -484,6 +487,58 @@ async function outerSubmitFinal() {
     }
   } catch (error) { showToast(error?.message || '提交失败') } finally { outerBusy.value = false }
 }
+async function loadOuterEngine() {
+  if (!outerBoard.value?.taskId) return
+  try {
+    const d = await apiGet(`/agent-api/api/agent/outer/engine?taskId=${encodeURIComponent(outerBoard.value.taskId)}`)
+    if (d) outerEngine.value = d
+  } catch (error) { /* 引擎状态非关键，失败静默 */ }
+}
+
+async function pollOuterEngine() {
+  outerEnginePolling.value = true
+  for (let i = 0; i < 180; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    await loadOuterEngine()
+    const reason = outerEngine.value?.exitReason || ''
+    if (reason && reason !== 'active') break
+  }
+  outerEnginePolling.value = false
+  await loadOuterBoard()
+}
+
+async function outerRunEngine() {
+  if (!outerBoard.value?.taskId || outerBusy.value) return
+  outerBusy.value = true
+  try {
+    await apiPost('/agent-api/api/agent/outer/action', {
+      taskId: outerBoard.value.taskId, action: 'run'
+    })
+    showToast('外循环已启动：自动迭代到达标，写操作会停下来等你确认')
+    await pollOuterEngine()
+    const reason = outerEngine.value?.exitReason || ''
+    showToast(
+      reason === 'waiting_for_user' ? '产物达标，请核对后点「提交」落地'
+        : reason === 'stuck' ? '有子项卡住，已停下交给你处理'
+        : reason === 'max_rounds_reached' ? '已达迭代上限，已停下交给你'
+        : reason === 'wall_cap_reached' ? '已达时间上限，已停下'
+        : '引擎已停止，请查看结果'
+    )
+  } catch (error) { showToast(error?.message || '引擎启动失败') } finally { outerBusy.value = false }
+}
+
+async function outerToggleAuto() {
+  if (!outerBoard.value?.taskId) return
+  const next = !outerEngine.value?.autoTick
+  try {
+    await apiPost('/agent-api/api/agent/outer/action', {
+      taskId: outerBoard.value.taskId, action: 'config', autoTick: next
+    })
+    await loadOuterEngine()
+    showToast(next ? '已开启自动触发（默认只跑一轮，写操作仍停你确认）' : '已关闭自动触发')
+  } catch (error) { showToast(error?.message || '配置失败') }
+}
+
 async function apiGet(path) {
   const response = await fetch(path, {
     headers: { Authorization: `Bearer ${getToken()}` }
@@ -1718,6 +1773,18 @@ onMounted(async () => {
         </div>
       </template>
       <div v-if="outerBoard" class="outer-board">
+        <div class="outer-engine-bar">
+          <span class="outer-engine-title">真正的外循环</span>
+          <span v-if="outerEngine" class="outer-engine-meta">
+            阶段 {{ outerEngine.currentStage }}/{{ outerEngine.totalStages || 1 }} ·
+            每项迭代上限 {{ outerEngine.maxRounds }} ·
+            <span :class="['outer-exit-' + (outerEngine.exitReason || 'active')]">
+              {{ { waiting_for_user: '待你确认', all_done: '已全部完成', stuck: '卡住需人处理', max_rounds_reached: '达迭代上限', wall_cap_reached: '达时间上限' }[outerEngine.exitReason] || '未启动' }}
+            </span>
+          </span>
+          <el-button size="small" :loading="outerBusy || outerEnginePolling" @click="outerRunEngine">自动推进</el-button>
+          <el-button size="small" @click="outerToggleAuto">{{ outerEngine?.autoTick ? '关闭自动触发' : '开启自动触发' }}</el-button>
+        </div>
         <div class="outer-board-left">
           <div class="outer-board-section-title">子项（{{ (outerBoard.items || []).length }}）</div>
           <div
@@ -1726,9 +1793,10 @@ onMounted(async () => {
             class="outer-item-row"
             :class="{ locked: item.status === 'locked' }"
           >
-            <span class="outer-item-seq">{{ item.status === 'locked' ? '✅' : '▶' }}</span>
+            <span class="outer-item-seq">{{ item.done ? '✅' : (item.status === 'locked' ? '🔒' : '▶') }}</span>
             <span class="outer-item-label">{{ item.label }}</span>
-            <span class="outer-item-ver">v{{ item.version || 0 }}</span>
+            <span class="outer-item-stage">S{{ item.stage || 1 }}</span>
+            <span class="outer-item-ver">{{ item.done ? '达标' : `迭代 ${item.roundNo || 0}/${outerEngine?.maxRounds || outerBoard.maxRounds || 5}` }}</span>
           </div>
         </div>
         <div class="outer-board-right">
@@ -2755,6 +2823,13 @@ onMounted(async () => {
 .outer-validation { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; }
 .outer-warn { font-size: 11px; color: #b26a00; background: #fff7e6; border: 1px solid #ffe0a3; border-radius: 4px; padding: 2px 7px; }
 .outer-validation-note { margin-top: 6px; font-size: 11px; color: #9aa3b5; }
+.outer-engine-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 8px 12px; margin-bottom: 10px; background: #f0f6ff; border: 1px solid #d6e4ff; border-radius: 8px; }
+.outer-engine-title { font-size: 12px; font-weight: 700; color: #1f5cbf; }
+.outer-engine-meta { font-size: 11px; color: #63708a; flex: 1; }
+.outer-exit-waiting_for_user { color: #b26a00; font-weight: 700; }
+.outer-exit-all_done { color: #2e9b5b; font-weight: 700; }
+.outer-exit-stuck, .outer-exit-max_rounds_reached, .outer-exit-wall_cap_reached { color: #c0392b; font-weight: 700; }
+.outer-item-stage { font-size: 10px; color: #7b5cc4; background: #f0ebff; border-radius: 4px; padding: 1px 5px; margin-left: 6px; }
 .outer-item-row { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 8px; background: #f7f9fc; margin-bottom: 4px; font-size: 12px; }
 .outer-item-row.locked { background: #eaf6ee; }
 .outer-item-seq { flex: none; }
