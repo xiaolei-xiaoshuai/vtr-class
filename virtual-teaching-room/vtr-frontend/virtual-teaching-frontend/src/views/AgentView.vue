@@ -415,6 +415,7 @@ async function openRecentOuter() {
     if (d.board?.taskId) {
       outerBoard.value = d.board
       outerBoardOpen.value = true
+      await loadOuterEngine()
     } else showToast('还没有外循环任务，输入 /loop 开始')
   } catch (error) { showToast('没有进行中的外循环任务') }
 }
