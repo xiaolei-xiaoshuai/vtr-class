@@ -33,6 +33,17 @@ const outerFeedback = ref('')
 const outerEngine = ref(null)
 const outerEnginePolling = ref(false)
 const outerRunning = ref(false)
+const outerShowDetail = ref(false)
+// 方案 A「一步一屏」：由后端状态推导当前阶段（setup/auto/confirm/done）
+const outerPhase = computed(() => {
+  const e = outerEngine.value
+  if (outerRunning.value || outerEnginePolling.value) return 'auto'
+  const reason = e?.exitReason || ''
+  if (reason === 'all_done' || outerBoard.value?.status === 'completed') return 'done'
+  if (reason === 'waiting_for_user') return 'confirm'
+  if (reason === 'stuck' || reason === 'max_rounds_reached' || reason === 'wall_cap_reached') return 'confirm'
+  return 'setup'
+})
 const createOpen = ref(false)
 const createKind = ref('bot')
 const editingBotId = ref('')
@@ -463,6 +474,11 @@ async function outerSubmitFeedback() {
     const done = await pollOuterBoard(base)
     showToast(done ? '已按意见修改，请再看结果' : '模型较慢，请稍后刷新查看')
   } catch (error) { showToast(error?.message || '修改失败') } finally { outerBusy.value = false }
+}
+async function outerSubmitFeedbackFromDetail() {
+  await outerSubmitFeedback()
+  await loadOuterEngine()
+  await loadOuterBoard()
 }
 async function outerSubmitFinal() {
   if (!outerBoard.value?.taskId || outerBusy.value) return
@@ -1780,66 +1796,86 @@ onMounted(async () => {
         </div>
       </template>
       <div v-if="outerBoard" class="outer-board">
-        <div class="outer-engine-bar">
-          <span class="outer-engine-title">真正的外循环</span>
-          <span v-if="outerEngine" class="outer-engine-meta">
-            阶段 {{ outerEngine.currentStage }}/{{ outerEngine.totalStages || 1 }} ·
-            每项迭代上限 {{ outerEngine.maxRounds }} ·
-            已完成 {{ (outerEngine.items || []).filter(i => i.done).length }}/{{ (outerEngine.items || []).length }} 项 ·
-            <span :class="['outer-exit-' + (outerEngine.exitReason || (outerRunning ? 'running' : 'active'))]">
-              {{ outerRunning || outerEnginePolling ? '运行中…'
-                 : ({ waiting_for_user: '待你确认', all_done: '已全部完成', stuck: '卡住需人处理', max_rounds_reached: '达迭代上限', wall_cap_reached: '达时间上限' }[outerEngine.exitReason] || '待启动') }}
-            </span>
-          </span>
-          <el-button size="small" :loading="outerRunning" @click="outerRunEngine">自动推进</el-button>
-          <el-button size="small" @click="outerToggleAuto">{{ outerEngine?.autoTick ? '关闭自动触发' : '开启自动触发' }}</el-button>
+        <!-- 方案 A：一步一屏 —— 顶部四步进度条 -->
+        <div class="ob-steps">
+          <div class="ob-step" :class="{ on: outerPhase === 'setup', done: ['auto','confirm','done'].includes(outerPhase) }"><span class="ob-num">1</span><span>设定目标</span></div>
+          <div class="ob-step" :class="{ on: outerPhase === 'auto', done: ['confirm','done'].includes(outerPhase) }"><span class="ob-num">2</span><span>自动完成</span></div>
+          <div class="ob-step" :class="{ on: outerPhase === 'confirm', done: outerPhase === 'done' }"><span class="ob-num">3</span><span>你确认 / 改</span></div>
+          <div class="ob-step" :class="{ on: outerPhase === 'done' }"><span class="ob-num">4</span><span>定稿</span></div>
         </div>
-        <div class="outer-board-left">
-          <div class="outer-board-section-title">子项（{{ (outerBoard.items || []).length }}）</div>
-          <div
-            v-for="item in (outerBoard.items || [])"
-            :key="item.seq"
-            class="outer-item-row"
-            :class="{ locked: item.status === 'locked' }"
-          >
-            <span class="outer-item-seq">{{ item.done ? '✅' : (item.status === 'locked' ? '🔒' : '▶') }}</span>
-            <span class="outer-item-label">{{ item.label }}</span>
-            <span class="outer-item-stage">S{{ item.stage || 1 }}</span>
-            <span class="outer-item-ver">{{ item.done ? '达标' : `迭代 ${item.roundNo || 0}/${outerEngine?.maxRounds || outerBoard.maxRounds || 5}` }}</span>
-          </div>
+
+        <!-- 每屏一个主动作 -->
+        <div class="ob-hero">
+          <template v-if="outerPhase === 'setup'">
+            <div class="ob-icon">📋</div>
+            <h2>任务已就绪</h2>
+            <p>系统已把「{{ outerBoard.title }}」拆成 {{ (outerBoard.items || []).length }} 个子项。点下面按钮，系统会自动逐项生成、校验、修正，达标后喊你确认。</p>
+            <div class="ob-actions"><el-button type="primary" :loading="outerRunning" @click="outerRunEngine">▶ 开始自动完成</el-button></div>
+          </template>
+          <template v-else-if="outerPhase === 'auto'">
+            <div class="ob-icon"><span class="ob-spin"></span></div>
+            <h2>系统正在工作</h2>
+            <p>正在自动逐项生成与校验，你不用做任何事。已完成 {{ (outerEngine?.items || []).filter(i => i.done).length }}/{{ (outerEngine?.items || []).length }} 项，跑完会通知你。</p>
+            <div class="ob-actions"><el-button disabled>运行中，请稍候…</el-button></div>
+          </template>
+          <template v-else-if="outerPhase === 'confirm'">
+            <div class="ob-icon">👀</div>
+            <h2>轮到你了：看一眼、点个头</h2>
+            <p v-if="outerEngine?.exitReason === 'stuck' || outerEngine?.exitReason === 'max_rounds_reached' || outerEngine?.exitReason === 'wall_cap_reached'">
+              有子项到达上限仍未达标，已停下交给你。展开「查看细节」看看，可直接定稿或给意见再跑一轮。
+            </p>
+            <p v-else>已生成并自动校验，下面「查看细节」里有结果和校验提示。没问题就定稿，想改就直接写意见。</p>
+            <div class="ob-actions">
+              <el-button type="success" :loading="outerBusy" @click="outerSubmitFinal">✓ 看好了，定稿</el-button>
+              <el-button @click="outerShowDetail = true">✎ 我提点意见</el-button>
+            </div>
+          </template>
+          <template v-else>
+            <div class="ob-icon">🎉</div>
+            <h2>已定稿并保存</h2>
+            <p>产物已存为待审草稿，核对后可直接使用。你可以关闭这个窗口。</p>
+            <div class="ob-actions"><el-button @click="outerBoardOpen = false">关闭</el-button></div>
+          </template>
         </div>
-        <div class="outer-board-right">
-          <div class="outer-board-section-title">
-            结果预览（给人看）· 第 {{ outerBoard.version || 0 }} 版产物
-            <span class="outer-hint-inline">下面是成品本身，不含过程说明</span>
-          </div>
-          <div class="outer-result">
-            <div v-for="item in (outerBoard.items || [])" :key="item.seq" class="outer-result-item">
-              <b>{{ item.seq + 1 }}. {{ item.label }} <span v-if="item.feedbackCount" class="outer-fb-count">已按意见改 {{ item.feedbackCount }} 次</span></b>
-              <pre>{{ item.content || item.generated || item.picked || '（还没生成）' }}</pre>
-              <div v-if="item.validation?.warns?.length" class="outer-validation">
-                <span v-for="(w, wi) in item.validation.warns" :key="wi" class="outer-warn">⚠ {{ w }}</span>
+
+        <!-- 细节默认折叠 -->
+        <details class="ob-detail" :open="outerShowDetail" @toggle="outerShowDetail = $event.target.open">
+          <summary>查看细节（子项 · 结果 · 校验 · 意见）—— 一般不用点</summary>
+          <div class="ob-detail-grid">
+            <div>
+              <div class="outer-board-section-title">子项（{{ (outerBoard.items || []).length }}）</div>
+              <div v-for="item in (outerBoard.items || [])" :key="'i'+item.seq" class="outer-item-row"
+                   :class="{ locked: item.status === 'locked', done: item.done }">
+                <span class="outer-item-seq">{{ item.done ? '✅' : (item.status === 'locked' ? '🔒' : '▶') }}</span>
+                <span class="outer-item-label">{{ item.label }}</span>
+                <span class="outer-item-stage">S{{ item.stage || 1 }}</span>
+                <span class="outer-item-ver">{{ item.done ? '达标' : `迭代 ${item.roundNo || 0}/${outerEngine?.maxRounds || outerBoard.maxRounds || 5}` }}</span>
               </div>
-              <div v-else-if="item.validation?.note" class="outer-validation-note">{{ item.validation.note }}</div>
+            </div>
+            <div>
+              <div class="outer-board-section-title">结果预览 · 第 {{ outerBoard.version || 0 }} 版</div>
+              <div class="outer-result">
+                <div v-for="item in (outerBoard.items || [])" :key="'r'+item.seq" class="outer-result-item">
+                  <b>{{ item.seq + 1 }}. {{ item.label }} <span v-if="item.feedbackCount" class="outer-fb-count">已按意见改 {{ item.feedbackCount }} 次</span></b>
+                  <pre>{{ item.content || item.generated || item.picked || '（还没生成）' }}</pre>
+                  <div v-if="item.validation?.warns?.length" class="outer-validation">
+                    <span v-for="(w, wi) in item.validation.warns" :key="wi" class="outer-warn">⚠ {{ w }}</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-          <div v-if="outerBoard.mode === 'BATCH'" class="outer-generate-bar">
-            <input v-model="outerBoard.strategy" class="outer-strategy" placeholder="全局策略，例如：简单30%难70%，共10题" />
-            <el-button :loading="outerBusy" @click="outerGenerate">按策略生成</el-button>
+          <div class="outer-feedback" style="margin-top:12px">
+            <div class="outer-board-section-title">你的意见（写完点下面「按意见改一轮」）</div>
+            <textarea v-model="outerFeedback" rows="3" class="outer-feedback-input" placeholder="例如：第 3 题换成更基础的，其余保留" />
+            <div style="display:flex;gap:8px;margin-top:8px;justify-content:flex-end">
+              <el-button type="primary" :loading="outerBusy" :disabled="!outerFeedback.trim()" @click="outerSubmitFeedbackFromDetail">按意见改一轮</el-button>
+            </div>
           </div>
-        </div>
-      </div>
-      <div class="outer-feedback">
-        <div class="outer-board-section-title">
-          你的意见（可选，人工介入点）
-          <span class="outer-hint-inline">可写意见后点「提交意见并修改」让引擎按你的意见改；不写可直接「自动推进」或「提交」定稿</span>
-        </div>
-        <textarea v-model="outerFeedback" rows="3" class="outer-feedback-input" placeholder="例如：第 3 题换成简单点的，其余保留" />
+        </details>
       </div>
       <template #footer>
         <el-button @click="outerBoardOpen = false">关闭</el-button>
-        <el-button type="primary" :loading="outerBusy" :disabled="!outerFeedback.trim()" @click="outerSubmitFeedback">提交意见并修改</el-button>
-        <el-button type="success" :loading="outerBusy" @click="outerSubmitFinal">提交</el-button>
       </template>
     </el-dialog>
 
@@ -2840,6 +2876,29 @@ onMounted(async () => {
 .outer-exit-all_done { color: #2e9b5b; font-weight: 700; }
 .outer-exit-stuck, .outer-exit-max_rounds_reached, .outer-exit-wall_cap_reached { color: #c0392b; font-weight: 700; }
 .outer-item-stage { font-size: 10px; color: #7b5cc4; background: #f0ebff; border-radius: 4px; padding: 1px 5px; margin-left: 6px; }
+/* 方案 A：一步一屏 */
+.ob-steps { display: flex; gap: 0; margin: 4px 0 20px; }
+.ob-step { flex: 1; text-align: center; position: relative; font-size: 12px; color: #9aa3b5; }
+.ob-step .ob-num { width: 28px; height: 28px; border-radius: 50%; background: #eef2f8; border: 2px solid #dbe3ef;
+  display: inline-flex; align-items: center; justify-content: center; font-weight: 700; margin-bottom: 4px; color: #9aa3b5; }
+.ob-step::after { content: ""; position: absolute; top: 13px; left: calc(50% + 18px); width: calc(100% - 36px); height: 2px; background: #e3e9f2; }
+.ob-step:last-child::after { display: none; }
+.ob-step.done .ob-num { background: #16a34a; border-color: #16a34a; color: #fff; }
+.ob-step.done::after { background: #16a34a; }
+.ob-step.on { color: #2563eb; font-weight: 700; }
+.ob-step.on .ob-num { background: #2563eb; border-color: #2563eb; color: #fff; }
+.ob-hero { text-align: center; padding: 14px 10px 22px; }
+.ob-hero .ob-icon { font-size: 38px; line-height: 1; }
+.ob-hero h2 { font-size: 19px; margin: 10px 0 6px; }
+.ob-hero p { color: #63708a; font-size: 13px; margin: 0 auto; max-width: 480px; }
+.ob-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+.ob-spin { display: inline-block; width: 28px; height: 28px; border: 3px solid #cfe0ff; border-top-color: #2563eb;
+  border-radius: 50%; animation: obspin 1s linear infinite; }
+@keyframes obspin { to { transform: rotate(360deg); } }
+.ob-detail { border-top: 1px dashed #e3e9f2; padding-top: 12px; margin-top: 4px; }
+.ob-detail summary { cursor: pointer; font-size: 12px; color: #8a96aa; }
+.ob-detail-grid { display: grid; grid-template-columns: 1fr 1.4fr; gap: 14px; margin-top: 12px; }
+.ob-detail-grid .outer-item-row.done { background: #f0faf3; }
 .outer-item-row { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 8px; background: #f7f9fc; margin-bottom: 4px; font-size: 12px; }
 .outer-item-row.locked { background: #eaf6ee; }
 .outer-item-seq { flex: none; }
