@@ -6701,6 +6701,12 @@ def route(message: str, attachment_names: list[str] | None = None, role: str | N
             if m:
                 strategy_parts.append(f"{flag}: {m.group(1)}")
         title = re.sub(r"--\w+\s*=\s*\S+", "", rest).strip() or "外循环任务"
+        # 去掉口语开头（"从现在开始，我想做一个 X" / "帮我写一份 X"）→ 用核心目标当标题
+        _clean = re.sub(r"^(?:从现在开始[，,]?\s*)?(?:我想|我要|请(?:帮我)?|帮我|麻烦(?:帮我)?|帮我做|想)\s*"
+                        r"(?:做(?:一个|一份|一套)?|写(?:一份|一套)?|生成(?:一份|一套|一个)?|出(?:一套|一份)?)?\s*", "", title)
+        _clean = re.sub(r"^(?:一个|一份|一套)\s*", "", _clean).strip(" ，,。.！!~")
+        if len(_clean) >= 2:
+            title = _clean[:120]
         args: dict[str, Any] = {"title": title, "mode": mode}
         if items:
             args["items"] = items

@@ -32,6 +32,7 @@ const outerBusy = ref(false)
 const outerFeedback = ref('')
 const outerEngine = ref(null)
 const outerEnginePolling = ref(false)
+const outerRunning = ref(false)
 const createOpen = ref(false)
 const createKind = ref('bot')
 const editingBotId = ref('')
@@ -498,19 +499,24 @@ async function loadOuterEngine() {
 
 async function pollOuterEngine() {
   outerEnginePolling.value = true
-  for (let i = 0; i < 180; i++) {
+  for (let i = 0; i < 240; i++) {
     await new Promise((resolve) => setTimeout(resolve, 1000))
     await loadOuterEngine()
     const reason = outerEngine.value?.exitReason || ''
     if (reason && reason !== 'active') break
+    // 运行中显示真实进度：已完成项 / 总项
+    const items = outerEngine.value?.items || []
+    const done = items.filter((it) => it.done).length
+    if (items.length) showToast(`外循环中… 已完成 ${done}/${items.length} 项（第 ${i + 1} 秒）`)
   }
   outerEnginePolling.value = false
+  await loadOuterEngine()
   await loadOuterBoard()
 }
 
 async function outerRunEngine() {
-  if (!outerBoard.value?.taskId || outerBusy.value) return
-  outerBusy.value = true
+  if (!outerBoard.value?.taskId || outerRunning.value) return
+  outerRunning.value = true
   try {
     await apiPost('/agent-api/api/agent/outer/action', {
       taskId: outerBoard.value.taskId, action: 'run'
@@ -523,9 +529,9 @@ async function outerRunEngine() {
         : reason === 'stuck' ? '有子项卡住，已停下交给你处理'
         : reason === 'max_rounds_reached' ? '已达迭代上限，已停下交给你'
         : reason === 'wall_cap_reached' ? '已达时间上限，已停下'
-        : '引擎已停止，请查看结果'
+        : '本轮已结束，可再次点「自动推进」继续（写操作仍会停你确认）'
     )
-  } catch (error) { showToast(error?.message || '引擎启动失败') } finally { outerBusy.value = false }
+  } catch (error) { showToast(error?.message || '引擎启动失败') } finally { outerRunning.value = false }
 }
 
 async function outerToggleAuto() {
@@ -1779,11 +1785,13 @@ onMounted(async () => {
           <span v-if="outerEngine" class="outer-engine-meta">
             阶段 {{ outerEngine.currentStage }}/{{ outerEngine.totalStages || 1 }} ·
             每项迭代上限 {{ outerEngine.maxRounds }} ·
-            <span :class="['outer-exit-' + (outerEngine.exitReason || 'active')]">
-              {{ { waiting_for_user: '待你确认', all_done: '已全部完成', stuck: '卡住需人处理', max_rounds_reached: '达迭代上限', wall_cap_reached: '达时间上限' }[outerEngine.exitReason] || '未启动' }}
+            已完成 {{ (outerEngine.items || []).filter(i => i.done).length }}/{{ (outerEngine.items || []).length }} 项 ·
+            <span :class="['outer-exit-' + (outerEngine.exitReason || (outerRunning ? 'running' : 'active'))]">
+              {{ outerRunning || outerEnginePolling ? '运行中…'
+                 : ({ waiting_for_user: '待你确认', all_done: '已全部完成', stuck: '卡住需人处理', max_rounds_reached: '达迭代上限', wall_cap_reached: '达时间上限' }[outerEngine.exitReason] || '待启动') }}
             </span>
           </span>
-          <el-button size="small" :loading="outerBusy || outerEnginePolling" @click="outerRunEngine">自动推进</el-button>
+          <el-button size="small" :loading="outerRunning" @click="outerRunEngine">自动推进</el-button>
           <el-button size="small" @click="outerToggleAuto">{{ outerEngine?.autoTick ? '关闭自动触发' : '开启自动触发' }}</el-button>
         </div>
         <div class="outer-board-left">
@@ -1823,8 +1831,8 @@ onMounted(async () => {
       </div>
       <div class="outer-feedback">
         <div class="outer-board-section-title">
-          你的意见（每轮看完结果后填写）
-          <span class="outer-hint-inline">提交后将按意见修改上面第 {{ outerBoard.version || 0 }} 版，生成第 {{ (outerBoard.version || 0) + 1 }} 版</span>
+          你的意见（可选，人工介入点）
+          <span class="outer-hint-inline">可写意见后点「提交意见并修改」让引擎按你的意见改；不写可直接「自动推进」或「提交」定稿</span>
         </div>
         <textarea v-model="outerFeedback" rows="3" class="outer-feedback-input" placeholder="例如：第 3 题换成简单点的，其余保留" />
       </div>
@@ -2827,6 +2835,7 @@ onMounted(async () => {
 .outer-engine-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 8px 12px; margin-bottom: 10px; background: #f0f6ff; border: 1px solid #d6e4ff; border-radius: 8px; }
 .outer-engine-title { font-size: 12px; font-weight: 700; color: #1f5cbf; }
 .outer-engine-meta { font-size: 11px; color: #63708a; flex: 1; }
+.outer-exit-running { color: #1f5cbf; font-weight: 700; }
 .outer-exit-waiting_for_user { color: #b26a00; font-weight: 700; }
 .outer-exit-all_done { color: #2e9b5b; font-weight: 700; }
 .outer-exit-stuck, .outer-exit-max_rounds_reached, .outer-exit-wall_cap_reached { color: #c0392b; font-weight: 700; }
