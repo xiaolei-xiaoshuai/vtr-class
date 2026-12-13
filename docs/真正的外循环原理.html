@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>真正的外循环 · 原理</title>
+<style>
+  :root{
+    --bg:#0e1420; --panel:#161e2e; --line:#2a3854; --ink:#e6edf7;
+    --muted:#93a4c0; --for:#4aa3ff; --while:#ff9f43; --stage:#a97bff;
+    --human:#ff5d73; --ok:#3ddc84; --warn:#ffc857;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.75 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1100px;margin:0 auto;padding:30px 28px 70px}
+  h1{font-size:28px;margin:0 0 6px;letter-spacing:.4px}
+  .lead{color:var(--muted);font-size:14px;margin-bottom:26px}
+  h2{font-size:19px;margin:34px 0 12px;padding-left:11px;border-left:3px solid var(--for)}
+  .essence{background:linear-gradient(135deg,#18263f,#121b2d);border:1px solid #34507e;border-radius:14px;
+    padding:20px 24px;font-size:17px;line-height:1.9}
+  .essence b{color:var(--warn)}
+  .essence .sub{color:var(--muted);font-size:13.5px;margin-top:8px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:18px 22px;margin:12px 0}
+  .flow{width:100%;height:auto;display:block}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+  .mech{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:18px 20px}
+  .mech h3{margin:0 0 8px;font-size:16px;display:flex;align-items:center;gap:9px}
+  .mech p{margin:7px 0;font-size:13.5px;color:#c2d0e6}
+  .mech .why{color:var(--warn);font-weight:700}
+  code{background:#0b1120;border:1px solid var(--line);border-radius:5px;padding:1px 6px;
+    font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#9fd0ff}
+  .tag{font-size:11px;padding:2px 9px;border-radius:20px;font-weight:700}
+  .t-for{background:rgba(74,163,255,.16);color:var(--for)}
+  .t-while{background:rgba(255,159,67,.16);color:var(--while)}
+  .t-stage{background:rgba(169,123,255,.16);color:var(--stage)}
+  .t-human{background:rgba(255,93,115,.16);color:var(--human)}
+  table{width:100%;border-collapse:collapse;margin-top:8px;font-size:13.5px}
+  th,td{border:1px solid var(--line);padding:10px 13px;text-align:left;vertical-align:top}
+  th{background:#1a2540;color:#cfe0ff;font-size:12.5px}
+  td:first-child{color:var(--muted);width:24%}
+  .yes{color:var(--ok);font-weight:700} .no{color:var(--human);font-weight:700}
+  .layer{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+  .layer>div{border-radius:11px;padding:15px 18px}
+  .auto{background:rgba(61,220,132,.08);border:1px solid rgba(61,220,132,.3)}
+  .manual{background:rgba(255,93,115,.08);border:1px solid rgba(255,93,115,.3)}
+  .auto h3{color:var(--ok);margin:0 0 6px;font-size:15px}
+  .manual h3{color:var(--human);margin:0 0 6px;font-size:15px}
+  .quote{font-size:14.5px;color:#cfe0ff}
+  .final{background:linear-gradient(135deg,#1b2d22,#121d18);border:1px solid #2f6b4f;border-radius:13px;
+    padding:20px 24px;margin-top:30px;font-size:16px;line-height:1.9}
+  .final b{color:var(--ok)}
+  .note{color:var(--muted);font-size:12.5px;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>真正的外循环 · 原理</h1>
+  <div class="lead">不是弹窗，不是定时器，不是多轮对话 —— 是一个反馈控制系统。</div>
+
+  <div class="essence">
+    <b>本质：外循环 = 目标驱动 + 偏差修正 + 收敛退出。</b><br>
+    判断一个东西是不是外循环，只看三件事是否齐备：<b>设定点</b>（完成标准）、<b>测量</b>（校验）、<b>按偏差修正并收敛</b>。
+    <div class="sub">之前那个「Human in Loop 弹窗」只有执行器（LLM 生成）+ 人肉传感器 + 人肉控制器 —— 缺了自动测量与自动决策，所以每一轮都要人推。那不是外循环，是一串手动单步调用。</div>
+  </div>
+
+  <h2>控制论模型</h2>
+  <div class="card">
+    <svg class="flow" viewBox="0 0 1000 430" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="ar" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6 Z" fill="#6f88b5"/>
+        </marker>
+        <marker id="arg" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+          <path d="M0,0 L8,3 L0,6 Z" fill="#3ddc84"/>
+        </marker>
+      </defs>
+      <!-- 目标 -->
+      <rect x="40" y="30" width="210" height="58" rx="10" fill="#1b2c4a" stroke="#4aa3ff"/>
+      <text x="145" y="55" fill="#cfe0ff" font-size="15" text-anchor="middle">目标 / 设定点</text>
+      <text x="145" y="76" fill="#8fa8cc" font-size="12" text-anchor="middle">验收条件 = 完成标准</text>
+      <!-- 分解 -->
+      <rect x="40" y="130" width="210" height="58" rx="10" fill="#1b2c4a" stroke="#4aa3ff"/>
+      <text x="145" y="155" fill="#cfe0ff" font-size="15" text-anchor="middle">拆成子项 (for)</text>
+      <text x="145" y="176" fill="#8fa8cc" font-size="12" text-anchor="middle">分而治之，逐个收敛</text>
+      <!-- 生成 -->
+      <rect x="360" y="130" width="220" height="58" rx="10" fill="#2a2013" stroke="#ff9f43"/>
+      <text x="470" y="155" fill="#ffd8a8" font-size="15" text-anchor="middle">生成 / 修改（执行器）</text>
+      <text x="470" y="176" fill="#c9975d" font-size="12" text-anchor="middle">LLM：把偏差变成新产物</text>
+      <!-- 校验 -->
+      <rect x="690" y="130" width="220" height="58" rx="10" fill="#132b22" stroke="#3ddc84"/>
+      <text x="800" y="155" fill="#b9f0d0" font-size="15" text-anchor="middle">校验（传感器）</text>
+      <text x="800" y="176" fill="#6fae8c" font-size="12" text-anchor="middle">outer_validate</text>
+      <!-- 控制器 -->
+      <rect x="360" y="280" width="220" height="66" rx="10" fill="#241a36" stroke="#a97bff"/>
+      <text x="470" y="306" fill="#dcc7ff" font-size="15" text-anchor="middle">控制器</text>
+      <text x="470" y="328" fill="#9a83c0" font-size="12" text-anchor="middle">比较：达标？偏差在哪？</text>
+      <!-- 退出 -->
+      <rect x="690" y="280" width="220" height="66" rx="10" fill="#10261c" stroke="#3ddc84"/>
+      <text x="800" y="306" fill="#b9f0d0" font-size="15" text-anchor="middle">收敛 → 退出 / 落地</text>
+      <text x="800" y="328" fill="#6fae8c" font-size="12" text-anchor="middle">exit_reason + 草稿待审</text>
+      <!-- 人 -->
+      <rect x="40" y="280" width="210" height="66" rx="10" fill="#2e1419" stroke="#ff5d73"/>
+      <text x="145" y="306" fill="#ffc2ca" font-size="15" text-anchor="middle">人（监督层）</text>
+      <text x="145" y="328" fill="#b8777f" font-size="12" text-anchor="middle">写操作 / 发布 / 高风险</text>
+      <!-- 连线 -->
+      <line x1="145" y1="88" x2="145" y2="130" stroke="#6f88b5" marker-end="url(#ar)"/>
+      <line x1="250" y1="159" x2="360" y2="159" stroke="#6f88b5" marker-end="url(#ar)"/>
+      <line x1="580" y1="159" x2="690" y2="159" stroke="#6f88b5" marker-end="url(#ar)"/>
+      <line x1="800" y1="188" x2="800" y2="250" stroke="#6f88b5" marker-end="url(#ar)"/>
+      <path d="M800,250 L800,262 L470,262 L470,280" fill="none" stroke="#ff9f43" marker-end="url(#ar)"/>
+      <text x="635" y="253" fill="#ff9f43" font-size="12" text-anchor="middle">偏差信号：未满足条件</text>
+      <line x1="470" y1="346" x2="470" y2="250" stroke="#a97bff" marker-end="url(#ar)"/>
+      <path d="M470,250 L470,205 L470,188" fill="none" stroke="#a97bff" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+      <text x="490" y="222" fill="#a97bff" font-size="12">修复提示写回下一轮输入 ↺</text>
+      <line x1="580" y1="313" x2="690" y2="313" stroke="#3ddc84" marker-end="url(#arg)"/>
+      <text x="635" y="304" fill="#3ddc84" font-size="12" text-anchor="middle">达标</text>
+      <path d="M360,313 L300,313 L250,313" fill="none" stroke="#ff5d73" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+      <text x="300" y="304" fill="#ff5d73" font-size="12" text-anchor="middle">停人</text>
+    </svg>
+    <div class="note">关键：偏差信号必须显式写回下一轮输入，否则模型不知道改什么，只是空转 —— 这是负反馈能收敛的前提。</div>
+  </div>
+
+  <h2>三个机制各自的「为什么」</h2>
+  <div class="grid">
+    <div class="mech">
+      <h3><span class="tag t-while">WHILE</span> 反复改</h3>
+      <p><span class="why">为什么必须：</span>LLM 一次生成不保证满足所有验收条件（首轮教案缺「练习/小结」）。</p>
+      <p>所以要有「生成 → 测偏差 → 按偏差改 → 再测」的负反馈。终止是二元的：达标（收敛）或 <code>max_rounds</code>（防发散）。</p>
+      <p><span class="why">最关键一步：</span>把未满足条件显式写进下一轮提示词 —— <code>build_repair_hint()</code>。</p>
+      <p class="note">没有完成度的 while 只是循环，不是收敛。</p>
+    </div>
+    <div class="mech">
+      <h3><span class="tag t-for">FOR</span> 拆开做</h3>
+      <p><span class="why">为什么必须：</span>一个 prompt 的上下文与可靠性有限，大目标一次吃完会顾此失彼。</p>
+      <p>把目标切成有序子项/阶段，逐个独立收敛。for 解决「分而治之」，while 解决「每片收敛」。</p>
+      <p>两者嵌套 = 大目标被稳定蚕食。</p>
+    </div>
+    <div class="mech">
+      <h3><span class="tag t-stage">回填</span> 阶段上下文</h3>
+      <p><span class="why">为什么必须：</span>否则各阶段互相矛盾（教案的「导入」和「小结」脱节）。</p>
+      <p>把上一阶段产出摘要拼进下一阶段提示词 —— <code>build_stage_context()</code>。</p>
+      <p>本质是状态传递，等价于流水线把上一步输出作为下一步输入。</p>
+    </div>
+  </div>
+
+  <h2>人在回路的本质：控制权分层</h2>
+  <div class="layer">
+    <div class="auto">
+      <h3>代码自动（低代价、可逆）</h3>
+      <div class="quote">生成 · 校验 · 完成度判定 · 推进 stage</div>
+      <div class="note">错了能重来，不需要人盯。</div>
+    </div>
+    <div class="manual">
+      <h3>停人确认（高代价、不可逆）</h3>
+      <div class="quote">写业务库 · 发布 · 通知学生</div>
+      <div class="note">对外有副作用，错了代价大 → <code>waiting_for_user</code>。</div>
+    </div>
+  </div>
+  <div class="card">
+    <p style="margin:0"><span class="why" style="color:var(--warn)">不是全自动 vs 全手动二选一，而是按代价分层：</span>最小权限 + 关键节点人接管。</p>
+    <p style="margin:6px 0 0"><code>waiting_for_user</code> 不是故障，是设计 —— <b>暂停 ≠ 结束</b>：任务 <code>done</code> 仍为 False，保持可续驱。全自动在此场景是错误目标：教学写操作要确认卡、要可回滚、要可审计。</p>
+  </div>
+
+  <h2>自动触发的本质：触发 ≠ 循环</h2>
+  <div class="card">
+    <p style="margin:0">循环是「怎么推进一轮」，触发是「何时开始一轮」。人点按钮是显式触发，定时/事件是隐式触发。</p>
+    <p style="margin:6px 0 0"><b>为什么默认关：</b>真正的收敛靠 while，触发器只是启动器；没有触发不会自己跑 —— 这是安全边界，不该让系统在无人看管时写业务库。</p>
+  </div>
+
+  <h2>跟 Claude Code 的本质区别：谁当控制器</h2>
+  <table>
+    <tr><th></th><th>Claude Code</th><th>我们</th></tr>
+    <tr><td>控制器是谁</td><td><b>模型自己</b>：自主规划、决定调哪个工具、判断何时完成</td><td><b>确定性代码</b>：for/while + 校验；模型只是执行器</td></tr>
+    <tr><td>人的角色</td><td>给目标，过程中基本不介入</td><td>关键节点监督、把关写操作</td></tr>
+    <tr><td>特性</td><td>灵活，但不可控、难审计、烧 token</td><td>可控、可审计、可回滚，但灵活性低</td></tr>
+  </table>
+  <div class="note">这是你之前觉得「像但不一样」的根因。教学场景选后者是合理取舍，不是能力不足。</div>
+
+  <h2>判据：之前弹窗 vs 真正外循环</h2>
+  <table>
+    <tr><th>维度</th><th>之前弹窗</th><th>真正外循环</th></tr>
+    <tr><td>传感器</td><td class="no">人眼</td><td class="yes">自动校验</td></tr>
+    <tr><td>控制器</td><td class="no">人脑</td><td class="yes">for/while + 完成度判定</td></tr>
+    <tr><td>偏差信号</td><td class="no">人写意见</td><td class="yes">未满足条件自动回填</td></tr>
+    <tr><td>终止</td><td class="no">人点关闭</td><td class="yes">达标 / 上限 / 人接管，有 exit_reason</td></tr>
+    <tr><td>跨阶段</td><td class="no">无</td><td class="yes">提示词回填</td></tr>
+  </table>
+
+  <div class="final">
+    <b>一句话：之前是人驱动迭代，现在是代码驱动迭代、人只把关关键节点。</b><br>
+    外循环的核心不是「跑很多轮」，而是有<b>完成标准</b>、能<b>自动测量偏差</b>、能<b>按偏差修正并收敛</b>，且在不可逆操作前<b>停下来交人</b>。这就是全部原理。
+  </div>
+</div>
+</body>
+</html>
