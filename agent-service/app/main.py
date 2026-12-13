@@ -1249,6 +1249,7 @@ def outer_engine_status(taskId: str = "", authorization: str | None = Header(def
     return {
         "taskId": task["taskId"], "title": task["title"], "status": task["status"],
         "exitReason": task.get("exitReason") or "", "currentStage": int(task.get("currentStage") or 1),
+        "totalStages": len({int(it.get("stage") or 1) for it in items}) or 1,
         "maxRounds": int(task.get("maxRounds") or 5), "autoTick": bool(task.get("autoTick")),
         "items": [
             {"seq": it["seq"], "label": it["label"], "stage": int(it.get("stage") or 1),
