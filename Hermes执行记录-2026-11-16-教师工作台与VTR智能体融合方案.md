@@ -5337,3 +5337,27 @@ owner 要求按方案直接实现（三启动方式都用；模式 A 意见可�
 ### 96.3 状态
 
 方案待 owner 确认；确认后按 P1→P5 实现。分支 `feature/true-outer-loop-2026-12-13` 基于 `1d53085`。
+
+### 96.4 实现完成（提交 `f155f22` + 后续修复，owner「就这么干」后）
+
+- **P1 数据层**：`outer_task` 加 `max_rounds/exit_reason/auto_tick/current_stage`；`outer_item` 加 `stage/acceptance/done/round_no/instruction`（全 ALTER 兼容老库）；新增 `set_outer_task_engine`/`set_outer_item_engine`/`list_auto_tick_tasks`。
+- **P2 引擎 `app/outer_engine.py`**：`run_engine` = for 遍历子项 + while 迭代达标；`check_acceptance`（启发式条件判定，判不了放行不误杀）、`build_repair_hint`（未满足条件写进下一轮提示词）、`build_stage_context`（阶段提示词回填）、`_advance_stage_if_ready`；写操作/卡死/上限停交人。
+- **P3 人在回路**：复用确认卡 + `waiting_for_user`（暂停≠结束，可续驱不新建任务）。
+- **P4 前端**：工作台显示「真正的外循环」条（阶段 x/y、迭代上限、退出原因）、每项 S1/S2 阶段徽标 + 达标/迭代数、自动推进按钮、自动触发开关；引擎状态轮询 `/api/agent/outer/engine`。
+- **P5 自动触发**：`app/outer_auto_tick.py`，env `VTR_OUTER_AUTO_TICK=1` 才开（默认关），每 tick 只跑一轮、`waiting_for_user` 跳过、单任务运行锁。
+- 工具：`outer.task_config` / `outer.task_run`（R1）；API `config`/`run`/`GET outer/engine`。
+
+### 96.5 正式场景测试（EGO，任务空间「真外循环演示」，截图 `true-loop-1..5-*.png`）
+
+任务《【真外循环演示】《数据库》教案》，4 子项分 2 阶段（导入/新授=S1，练习/小结=S2），`max_rounds=3`，验收条件 `有完整结构`：
+
+1. 打开工作台 → 引擎条 + S1/S2 徽标 + 达标/迭代数显示正常。
+2. 点「自动推进」→ 后台 for/while 引擎真实跑（本地模型慢，约 2 分钟/阶段）：4 项全部 **2 轮达标**（首轮结构不全 → 把「教案未见新授/练习/小结」写进下一轮提示词自动修复 → 次轮达标）；阶段自动从 1 推进到 2。
+3. **提示词接入下一 stage 已验证**：S2 子项的 instruction 真实以「【阶段上下文（系统提示词回填）】当前阶段：2 · 已完成阶段产出：阶段1 · 上一阶段产出摘要（课程导入…）」开头——不是口号，是真拼进下一阶段提示词。
+4. 引擎停在 `waiting_for_user`（写操作前交人），工作台显示「阶段 2/2 · 待你确认」，4 项全「达标」。
+5. 「开启自动触发」开关 → 后端 `auto_tick` 切换成功并回显「关闭自动触发」；测试后关回（默认关）。
+6. 点「提交」定稿 → 弹窗关闭，产物落地为 AI 产物草稿（ID 10，待审核），对话出现「已存为 AI 产物草稿待审核…[去工作台核对](/workbench)」；`outer_round` 记 `land` 记录。
+
+**验证**：1322 passed / 路由 225/225 / 前端 build 通过。修复：`totalStages` 未回传（显示成 2/1）已补；定稿后 `exit_reason` 从 `waiting_for_user` 归位为 `all_done`。
+
+**诚实边界**：自动触发默认关且每 tick 只跑一轮；while 迭代受 max_rounds 约束；模型生成的题目仍无法可靠转题库题，落地是空卷/待审草稿不自动发布。

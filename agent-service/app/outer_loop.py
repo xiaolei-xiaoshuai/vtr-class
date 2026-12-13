@@ -411,6 +411,8 @@ def execute(tool: str, args: dict[str, Any], state: dict[str, Any]) -> dict[str,
         if not any((i.get("generated") or i.get("picked")) for i in items):
             raise ToolError("还没有产物内容，先生成再定稿。", code=400)
         ok = store.set_outer_task_status(str(t["taskId"]), owner, "completed")
+        # 真正的外循环：定稿后完成度归位，退出原因改为完成（之前停在 waiting_for_user）
+        store.set_outer_task_engine(str(t["taskId"]), owner, exit_reason="all_done")
         final = store.get_outer_task(str(t["taskId"]), owner) or t
         # W1：定稿后把产物落到 VTR 业务草稿（不发布），失败也降级为只留痕
         landing = _land_artifact(final, items, state)
