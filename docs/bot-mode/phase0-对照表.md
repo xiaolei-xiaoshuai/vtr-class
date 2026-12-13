@@ -116,4 +116,4 @@
 | 4 防循环 | 无轮次上限；OpenMausBot 用 `MAX_ROOM_POSTS_PER_TURN=3` | 推荐「一回合一轮」 |
 | 5 上下文可见性 | `_answer_messages` 单一 prompt，无按 Bot 隔离 | 需 owner 定 |
 | 6 确认卡归属 | 确认卡机制在 `tool_policy` / 前端，未与 Bot 关联 | 推荐「发起 @ 的用户」 |
-| 7 LOOP | 数据模型/总线预留字段即可 | 暂缓，仅预留 |
+| 7 Bot 之间的多 Agent 协作机制（旧称「自动 Loop / LOOP / ADR D7」） | 群聊 @ Bot 派活 + `coordinate_bots` 接力；人在回路，遇需人节点暂停交人 | 已启用（2026-12-12 owner 确认并改名，ADR D7）；接力/暂停机制待设计，不混称「自动 Loop」|

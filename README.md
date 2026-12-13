@@ -117,6 +117,8 @@ JAVA_HOME=/Users/Admin/Library/Java/JavaVirtualMachines/jdk-17.0.20.1+1/Contents
 
 ## 外循环（Outer Loop：跨回合逐项推进的长期任务）
 
+> **命名边界（owner 2026-12-13）**：已无「自动 Loop」——凡旧称「自动 Loop / LOOP / ADR D7」的概念一律叫 **Bot 之间的多 Agent 协作机制**（群聊 @ Bot 派活 → 用自己身份执行 → 结果回流，人在回路、遇需人节点暂停交人；底层 `coordinate_bots` / `bot.delegate` 已实现，接力/暂停待设计，见 ADR D7）。本节标题里的「外循环工作台」是**实际功能名**（`/loop` + `outer.*` + 弹窗，目标 + 子项 + 人反馈的生成→看→改→定稿工作流），不是「自动 Loop」，继续保留；git 分支 `feature/outer-loop*` 为历史事实，不改。
+
 一个任务 = 一个长期目标（出一套卷 / 写一份教案 / 任何能拆成有序子项、逐项推进的事），包含多个**有序子项**；每个子项内固定节奏 `search → pick → adjust → lock`，锁了才进下一项，全锁完任务 `completed`。这是「外循环设计讨论稿 v2」落地成的通用工作流框架，不绑死在出卷 / 教案上。
 
 - **本地执行，不走 HTTP**：`outer.*` 工具的状态（`outer_task` / `outer_item` / `outer_round` 三张表）在 agent 自己的 SQLite 里，是「agent 的记忆」而非 VTR 业务数据。主图 `execute_node` 遇到 `outer.*` 直接调 `app/outer_loop.py`，不调 `call_tool`（yaml 里的 `path` 只是占位）。
