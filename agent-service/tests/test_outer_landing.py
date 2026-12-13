@@ -28,9 +28,10 @@ def test_exam_lands_as_empty_draft_with_text_in_description():
     assert r["landed"] is True
     assert r["landingType"] == "EXAM_DRAFT"
     assert r["landingRef"] == "42"
-    assert "草稿说明" in r["landingNote"]
+    assert "已建考试草稿" in r["landingNote"]
     assert captured["courseId"] == 10
     assert "什么是数据库" in captured["description"]
+    assert len(captured["description"]) <= 250  # 不超过 description 列长度
     assert "questionIds" not in captured  # 不伪造题库 id
 
 

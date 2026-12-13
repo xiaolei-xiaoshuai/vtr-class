@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from app.memory import store
@@ -108,13 +109,15 @@ def _land_artifact(
 
     try:
         if is_exam and course_id.isdigit():
-            # 模型生成的题目没有可靠题库 id → 落空卷草稿，把文本放 description 供人核对补充
+            # 模型生成的题目没有可靠题库 id → 落空卷草稿。
+            # description 列有长度限制，只放简短摘要，完整产物仍保留在 outer_item 里供核对。
+            summary = re.sub(r"\s+", " ", joined).strip()[:180]
             result = call_tool(
                 get_tool("exam.create"),
                 {
                     "courseId": int(course_id),
-                    "title": title or "外循环生成试卷（待核对）",
-                    "description": joined[:2000],
+                    "title": (title or "外循环生成试卷（待核对）")[:60],
+                    "description": f"外循环生成的试卷草稿（待核对补题）。产物摘要：{summary}",
                 },
                 token,
             )
@@ -123,7 +126,10 @@ def _land_artifact(
                 "landed": True,
                 "landingType": "EXAM_DRAFT",
                 "landingRef": str(exam_id or ""),
-                "landingNote": "已建考试草稿（空卷），模型生成的题目写在草稿说明里，需人工核对并补题后再发布。",
+                "landingNote": (
+                    f"已建考试草稿（ID {exam_id}，空卷）。模型生成的题目未自动转成题库题，"
+                    "完整内容仍在外循环任务里，请人工核对补题后再发布。"
+                ),
             }
         if not is_exam:
             result = call_tool(
