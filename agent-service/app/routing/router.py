@@ -6684,6 +6684,22 @@ def route(message: str, attachment_names: list[str] | None = None, role: str | N
     if relayed:
         return relayed
 
+    # /reply <回答> 显式回答外循环内循环中断时模型提出的问题（方案/权限）
+    if text.startswith("/reply"):
+        reply = text[6:].strip()
+        if not reply:
+            return {"kind": "clarify",
+                    "reply": "请写下你的回答，例如：/reply 就按简单版，发布前我确认。",
+                    "confidence": 1.0}
+        return {
+            "kind": "action",
+            "agent": "outer-builder",
+            "tool": "outer.reply_to_human",
+            "args": {"reply": reply},
+            "confidence": 0.9,
+            "reason": "外循环：回答内循环中断时模型提出的问题",
+        }
+
     # /loop 显式启动外循环：/loop <目标> [--mode=batch|step] [--items=...] [--n=N] [--ratio=...]
     if text.startswith("/loop"):
         rest = text[5:].strip()

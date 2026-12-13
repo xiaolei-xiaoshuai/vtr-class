@@ -34,12 +34,14 @@ const outerEngine = ref(null)
 const outerEnginePolling = ref(false)
 const outerRunning = ref(false)
 const outerShowDetail = ref(false)
+const outerReply = ref('')
 // 方案 A「一步一屏」：由后端状态推导当前阶段（setup/auto/confirm/done）
 const outerPhase = computed(() => {
   const e = outerEngine.value
   if (outerRunning.value || outerEnginePolling.value) return 'auto'
   const reason = e?.exitReason || ''
   if (reason === 'all_done' || outerBoard.value?.status === 'completed') return 'done'
+  if (reason === 'need_human') return 'ask'
   if (reason === 'waiting_for_user') return 'confirm'
   if (reason === 'stuck' || reason === 'max_rounds_reached' || reason === 'wall_cap_reached') return 'confirm'
   return 'setup'
@@ -528,6 +530,29 @@ async function pollOuterEngine() {
   outerEnginePolling.value = false
   await loadOuterEngine()
   await loadOuterBoard()
+}
+
+// 内循环中断：回答模型提出的问题（方案 / 权限），回复会注入下一轮提示词并续跑
+async function outerReplyToHuman() {
+  if (!outerBoard.value?.taskId || !outerReply.value.trim() || outerBusy.value) return
+  outerBusy.value = true
+  const reply = outerReply.value.trim()
+  try {
+    await apiPost('/agent-api/api/agent/outer/action', {
+      taskId: outerBoard.value.taskId, action: 'reply', reply
+    })
+    outerReply.value = ''
+    showToast('已收到你的回答，系统带着它继续跑…')
+    await loadOuterEngine()
+    await pollOuterEngine()
+    const reason = outerEngine.value?.exitReason || ''
+    showToast(
+      reason === 'need_human' ? '系统又有一个问题需要你定'
+        : reason === 'waiting_for_user' || reason === 'all_done' ? '产物已就绪，请核对'
+        : reason === 'stuck' ? '有子项卡住，已停下交给你'
+        : '本轮已结束'
+    )
+  } catch (error) { showToast(error?.message || '提交回答失败') } finally { outerBusy.value = false }
 }
 
 async function outerRunEngine() {
@@ -1800,7 +1825,7 @@ onMounted(async () => {
         <div class="ob-steps">
           <div class="ob-step" :class="{ on: outerPhase === 'setup', done: ['auto','confirm','done'].includes(outerPhase) }"><span class="ob-num">1</span><span>设定目标</span></div>
           <div class="ob-step" :class="{ on: outerPhase === 'auto', done: ['confirm','done'].includes(outerPhase) }"><span class="ob-num">2</span><span>自动完成</span></div>
-          <div class="ob-step" :class="{ on: outerPhase === 'confirm', done: outerPhase === 'done' }"><span class="ob-num">3</span><span>你确认 / 改</span></div>
+          <div class="ob-step" :class="{ on: outerPhase === 'confirm' || outerPhase === 'ask', done: outerPhase === 'done' }"><span class="ob-num">3</span><span>你确认 / 改</span></div>
           <div class="ob-step" :class="{ on: outerPhase === 'done' }"><span class="ob-num">4</span><span>定稿</span></div>
         </div>
 
@@ -1817,6 +1842,19 @@ onMounted(async () => {
             <h2>系统正在工作</h2>
             <p>正在自动逐项生成与校验，你不用做任何事。已完成 {{ (outerEngine?.items || []).filter(i => i.done).length }}/{{ (outerEngine?.items || []).length }} 项，跑完会通知你。</p>
             <div class="ob-actions"><el-button disabled>运行中，请稍候…</el-button></div>
+          </template>
+          <template v-else-if="outerPhase === 'ask'">
+            <div class="ob-icon">🤔</div>
+            <h2>系统需要你定一下</h2>
+            <p>模型做到一半，遇到需要你拍板的地方（方案选择 / 权限确认）：</p>
+            <div class="ob-question">{{ outerEngine?.pendingQuestion || '（模型没有写清问题，可以展开细节看当前结果）' }}</div>
+            <textarea v-model="outerReply" rows="3" class="ob-ask-input"
+                      placeholder="例如：就按简单版做，发布前再问我确认" />
+            <div class="ob-actions">
+              <el-button type="primary" :loading="outerBusy" :disabled="!outerReply.trim()"
+                         @click="outerReplyToHuman">回答并继续</el-button>
+              <el-button @click="outerShowDetail = true">先看看细节</el-button>
+            </div>
           </template>
           <template v-else-if="outerPhase === 'confirm'">
             <div class="ob-icon">👀</div>
@@ -2860,7 +2898,7 @@ onMounted(async () => {
 .outer-board-head { display: flex; align-items: baseline; gap: 12px; }
 .outer-board-head strong { font-size: 16px; color: #1f2a44; }
 .outer-board-meta { font-size: 11px; color: #8a93a3; }
-.outer-board { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 14px; min-height: 340px; }
+.outer-board { display: flex; flex-direction: column; gap: 0; min-height: 340px; }
 .outer-board-left, .outer-board-right { min-width: 0; }
 .outer-board-section-title { font-size: 12px; color: #63708a; font-weight: 700; margin-bottom: 8px; }
 .outer-hint-inline { font-weight: 400; color: #9aa3b5; font-size: 11px; margin-left: 8px; }
@@ -2878,7 +2916,7 @@ onMounted(async () => {
 .outer-item-stage { font-size: 10px; color: #7b5cc4; background: #f0ebff; border-radius: 4px; padding: 1px 5px; margin-left: 6px; }
 /* 方案 A：一步一屏 */
 .ob-steps { display: flex; gap: 0; margin: 4px 0 20px; }
-.ob-step { flex: 1; text-align: center; position: relative; font-size: 12px; color: #9aa3b5; }
+.ob-step { flex: 1; text-align: center; position: relative; font-size: 12px; color: #9aa3b5; white-space: nowrap; }
 .ob-step .ob-num { width: 28px; height: 28px; border-radius: 50%; background: #eef2f8; border: 2px solid #dbe3ef;
   display: inline-flex; align-items: center; justify-content: center; font-weight: 700; margin-bottom: 4px; color: #9aa3b5; }
 .ob-step::after { content: ""; position: absolute; top: 13px; left: calc(50% + 18px); width: calc(100% - 36px); height: 2px; background: #e3e9f2; }
@@ -2892,6 +2930,10 @@ onMounted(async () => {
 .ob-hero h2 { font-size: 19px; margin: 10px 0 6px; }
 .ob-hero p { color: #63708a; font-size: 13px; margin: 0 auto; max-width: 480px; }
 .ob-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+.ob-question { max-width: 520px; margin: 10px auto 0; padding: 12px 14px; text-align: left; font-size: 13px;
+  line-height: 1.6; color: #1f3a68; background: #f2f7ff; border: 1px solid #d6e4ff; border-radius: 10px; }
+.ob-ask-input { display: block; width: min(520px, 100%); box-sizing: border-box; margin: 12px auto 0; padding: 9px 11px;
+  border: 1px solid #dfe5ee; border-radius: 9px; font-family: inherit; font-size: 12px; resize: vertical; }
 .ob-spin { display: inline-block; width: 28px; height: 28px; border: 3px solid #cfe0ff; border-top-color: #2563eb;
   border-radius: 50%; animation: obspin 1s linear infinite; }
 @keyframes obspin { to { transform: rotate(360deg); } }

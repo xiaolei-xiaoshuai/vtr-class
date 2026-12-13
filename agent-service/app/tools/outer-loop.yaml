@@ -38,7 +38,16 @@ tools:
     method: POST
     path: /local/outer/task/run
     body: [taskId]
-    response_hint: 返回 exit_reason（all_done/waiting_for_user/max_rounds_reached/stuck）、各子项完成度、当前阶段、needsLand（停在写操作前等人确认）。本地模型慢，异步执行前端轮询
+    response_hint: 返回 exit_reason（all_done/waiting_for_user/need_human/max_rounds_reached/stuck）、各子项完成度、当前阶段、needsLand、pendingQuestion（内循环中断时模型问人的问题）。本地模型慢，异步执行前端轮询
+
+  - name: outer.reply_to_human
+    description: 回答外循环内循环中断时模型提出的问题（方案/权限），把回复注入下一轮并续跑
+    risk: R1
+    method: POST
+    path: /local/outer/task/reply
+    body: [taskId, reply]
+    required: [reply]
+    response_hint: 返回已回复、任务恢复 active；回复内容会作为「用户最新回复」注入下一 stage/轮提示词
 
   - name: outer.task_pause
     description: 暂停一个外循环任务

@@ -1195,6 +1195,7 @@ def outer_action(body: dict[str, Any], authorization: str | None = Header(defaul
         else "outer.task_submit" if action == "submit"
         else "outer.task_config" if action == "config"
         else "outer.task_run" if action == "run"
+        else "outer.reply_to_human" if action == "reply"
         else ""
     )
     if not tool:
@@ -1249,6 +1250,7 @@ def outer_engine_status(taskId: str = "", authorization: str | None = Header(def
     return {
         "taskId": task["taskId"], "title": task["title"], "status": task["status"],
         "exitReason": task.get("exitReason") or "", "currentStage": int(task.get("currentStage") or 1),
+        "pendingQuestion": task.get("pendingQuestion") or "",
         "totalStages": len({int(it.get("stage") or 1) for it in items}) or 1,
         "maxRounds": int(task.get("maxRounds") or 5), "autoTick": bool(task.get("autoTick")),
         "items": [

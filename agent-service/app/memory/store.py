@@ -347,6 +347,9 @@ def init() -> None:
             ("exit_reason", "TEXT NOT NULL DEFAULT ''"),
             ("auto_tick", "INTEGER NOT NULL DEFAULT 0"),
             ("current_stage", "INTEGER NOT NULL DEFAULT 1"),
+            # 内循环中断：模型做到一半问人（方案/权限），及人回答后的回复
+            ("pending_question", "TEXT NOT NULL DEFAULT ''"),
+            ("latest_user_reply", "TEXT NOT NULL DEFAULT ''"),
         ):
             if col not in task_cols2:
                 conn.execute(f"ALTER TABLE outer_task ADD COLUMN {col} {ddl}")
@@ -2529,6 +2532,8 @@ def _outer_task_row(row: sqlite3.Row) -> dict[str, Any]:
         "exitReason": row["exit_reason"] if "exit_reason" in row.keys() else "",
         "autoTick": bool(row["auto_tick"]) if "auto_tick" in row.keys() else False,
         "currentStage": int(row["current_stage"]) if "current_stage" in row.keys() else 1,
+        "pendingQuestion": row["pending_question"] if "pending_question" in row.keys() else "",
+        "latestUserReply": row["latest_user_reply"] if "latest_user_reply" in row.keys() else "",
         "createdAt": row["created_at"],
         "updatedAt": row["updated_at"],
     }
@@ -2590,7 +2595,8 @@ def set_outer_task_engine(
     task_id: str, owner_id: str = "", *,
     auto_tick: bool | None = None, max_rounds: int | None = None,
     exit_reason: str | None = None, current_stage: int | None = None,
-    status: str | None = None,
+    status: str | None = None, pending_question: str | None = None,
+    latest_user_reply: str | None = None,
 ) -> dict[str, Any] | None:
     """真正的外循环：更新任务级引擎字段（只更新传入的键）。"""
     sets, params = [], []
@@ -2604,6 +2610,10 @@ def set_outer_task_engine(
         sets.append("current_stage=?"); params.append(max(1, int(current_stage)))
     if status is not None:
         sets.append("status=?"); params.append(str(status)[:20])
+    if pending_question is not None:
+        sets.append("pending_question=?"); params.append(str(pending_question)[:2000])
+    if latest_user_reply is not None:
+        sets.append("latest_user_reply=?"); params.append(str(latest_user_reply)[:4000])
     if not sets:
         return get_outer_task(task_id, owner_id)
     sets.append("updated_at=?"); params.append(time.time())

@@ -402,6 +402,18 @@ def execute(tool: str, args: dict[str, Any], state: dict[str, Any]) -> dict[str,
         )
         return {"ran": True, **result}
 
+    if tool == "outer.reply_to_human":
+        from app import outer_engine
+        t = _task(state, args)
+        reply = str(args.get("reply") or "").strip()
+        if not reply:
+            raise ToolError("请告诉模型你对它那个问题的回答。", code=400)
+        res = outer_engine.reply_to_human(str(t["taskId"]), _owner(state), reply)
+        # 回答后自动续跑一轮（把回复注入提示词）
+        result = outer_engine.run_engine(
+            str(t["taskId"]), _owner(state), state, max_iterations=1)
+        return {"replied": True, **res, "after": result}
+
     if tool in ("outer.task_generate", "outer.task_revise", "outer.task_review"):
         return _batch_task(tool, _task(state, args), args, state)
 
@@ -414,8 +426,9 @@ def execute(tool: str, args: dict[str, Any], state: dict[str, Any]) -> dict[str,
         # 真正的外循环：定稿后完成度归位，退出原因改为完成（之前停在 waiting_for_user）
         store.set_outer_task_engine(str(t["taskId"]), owner, exit_reason="all_done")
         final = store.get_outer_task(str(t["taskId"]), owner) or t
-        # W1：定稿后把产物落到 VTR 业务草稿（不发布），失败也降级为只留痕
-        landing = _land_artifact(final, items, state)
+        # ⑥ 落地注入点：业务 profile 决定产物落到什么业务实体（默认 workbench 草稿）
+        from app.loop_profile import profile_for
+        landing = profile_for(str(final.get("kind") or "")).land(final, items, state)
         store.add_outer_round(
             str(items[0]["itemId"]), "user", "submit",
             f"定稿于第 {final.get('currentVersion') or 0} 版；落地：{landing['landingType'] or '留痕'} "
