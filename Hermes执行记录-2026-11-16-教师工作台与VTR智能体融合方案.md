@@ -5317,3 +5317,23 @@ owner 要求按方案直接实现（三启动方式都用；模式 A 意见可�
 - agent-service **1311 passed**（原 1292 + 新增 19）/ 路由评测 **225/225** / 前端 `npm run build` 通过。
 - 真机确认：自动校验只 warn 不误报；定稿落地只建 DRAFT 不发布；接力必经确认卡、到顶/需人即停。
 - 边界：模型生成的题目未自动转成题库题（无法可靠映射 questionId），仍是空卷草稿待人工补题；这是诚实取舍，不假装"已发布试卷"。
+
+---
+
+## §96 真正的外循环方案（2026-12-13，分支 feature/true-outer-loop-2026-12-13）
+
+> owner 要求把外循环升级为「真正的」外循环，三特征：① 自动触发（不确定需不需要）；② 任务完成度 + 提示词接入下一 stage；③ 分 for / while。先开分支写方案，不实现。
+> 参考小雷版智能体（`/Volumes/应用及项目扩展/小雷版agent`）的成熟实现：`cli/loop_trigger.py`（事件/启动触发）、`cli/handlers/loop_handler.py`（run_loop_once / 条件验收 / 修复机制 / waiting_for_user）、`core/multi_agent_v2/agents/loop_manager.py`（LoopManager：tasks/conditions、stage、iteration、_build_stage_context_block 提示词回填、exit_reason）。
+
+### 96.1 两个已确认的设计选择
+
+1. **半自动**：产出/校验/完成度/推进下一 stage 自动；写操作/发布/需人决策暂停交人（守住人在回路）。
+2. **for / while**：for = 遍历子项；while = 同一产物反复生成→校验→改到达标；两者**嵌套**（外层 for 子项，项内 while 迭代）。
+
+### 96.2 方案文档
+
+`docs/真正的外循环设计方案-2026-12-13.md`：含现状差距、小雷版→vtr-class 概念映射、数据模型（ALTER 新增 max_rounds/exit_reason/auto_tick/current_stage/stage/acceptance/done/round_no）、`outer_engine.py` for/while 伪代码、提示词回填块、可选自动触发（默认关）、前端改造、P1–P5 实施、EGO 验证、诚实边界。
+
+### 96.3 状态
+
+方案待 owner 确认；确认后按 P1→P5 实现。分支 `feature/true-outer-loop-2026-12-13` 基于 `1d53085`。
