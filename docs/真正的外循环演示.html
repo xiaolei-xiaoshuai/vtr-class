@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>真正的外循环 · 机制演示</title>
+<style>
+  :root{
+    --bg:#0e1420; --panel:#161e2e; --panel2:#1b2537; --line:#2a3854;
+    --ink:#e6edf7; --muted:#8fa0bd; --for:#4aa3ff; --while:#ff9f43;
+    --stage:#a97bff; --human:#ff5d73; --ok:#3ddc84; --warn:#ffc857;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.65 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,sans-serif;}
+  .wrap{max-width:1280px;margin:0 auto;padding:22px 26px 60px}
+  h1{font-size:24px;margin:0 0 4px;letter-spacing:.3px}
+  .sub{color:var(--muted);font-size:13px;margin-bottom:18px}
+  .sub b{color:var(--for)}
+  .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--panel);
+    border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:16px}
+  button{cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--ink);
+    border-radius:8px;padding:8px 14px;font-size:13px;transition:.15s}
+  button:hover{background:#243148;border-color:#3a5074}
+  button.primary{background:var(--for);border-color:var(--for);color:#04121f;font-weight:700}
+  button.primary:hover{filter:brightness(1.12)}
+  .bar .spacer{flex:1}
+  .bar .stepno{color:var(--muted);font-size:13px}
+  .speed{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+  input[type=range]{width:90px}
+  .cols{display:grid;grid-template-columns:1.05fr 1fr;gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+  .card h2{font-size:14px;margin:0 0 12px;color:var(--ink);display:flex;align-items:center;gap:8px}
+  .tag{font-size:10px;padding:2px 8px;border-radius:20px;font-weight:700}
+  .t-for{background:rgba(74,163,255,.16);color:var(--for)}
+  .t-while{background:rgba(255,159,67,.16);color:var(--while)}
+  .t-stage{background:rgba(169,123,255,.16);color:var(--stage)}
+  .t-human{background:rgba(255,93,115,.16);color:var(--human)}
+  /* 阶段泳道 */
+  .lane{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:var(--panel2)}
+  .lane.active{border-color:var(--stage);box-shadow:0 0 0 1px rgba(169,123,255,.3) inset}
+  .lane-head{display:flex;justify-content:space-between;font-size:12px;margin-bottom:8px}
+  .lane-head b{color:var(--stage)}
+  .items{display:flex;gap:10px;flex-wrap:wrap}
+  .item{flex:1;min-width:150px;border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:#121a29}
+  .item.done{border-color:var(--ok)}
+  .item.running{border-color:var(--while);box-shadow:0 0 0 1px rgba(255,159,67,.25) inset}
+  .item .nm{font-weight:700;margin-bottom:5px}
+  .item .meta{font-size:11px;color:var(--muted)}
+  .dots{display:flex;gap:4px;margin-top:7px}
+  .dot{width:16px;height:5px;border-radius:3px;background:#2a3854}
+  .dot.ok{background:var(--ok)} .dot.run{background:var(--while)}
+  .badge{font-size:11px;padding:2px 7px;border-radius:6px;margin-left:6px}
+  .b-done{background:rgba(61,220,132,.15);color:var(--ok)}
+  .b-run{background:rgba(255,159,67,.15);color:var(--while)}
+  .b-wait{background:rgba(255,93,115,.15);color:var(--human)}
+  /* 提示词面板 */
+  .prompt{background:#0c1320;border:1px solid var(--line);border-radius:8px;padding:12px;
+    font:12px/1.7 ui-monospace,"SF Mono",Menlo,Consolas,monospace;white-space:pre-wrap;
+    max-height:230px;overflow:auto;color:#c8d6ea}
+  .hl-stage{background:rgba(169,123,255,.22);color:#d9c4ff;border-radius:3px;padding:0 2px}
+  .hl-repair{background:rgba(255,159,67,.22);color:#ffd8a8;border-radius:3px;padding:0 2px}
+  .hl-reply{background:rgba(74,163,255,.22);color:#a9d4ff;border-radius:3px;padding:0 2px}
+  /* 日志 */
+  .log{background:#0c1320;border:1px solid var(--line);border-radius:8px;padding:10px 12px;
+    font:12px/1.7 ui-monospace,Menlo,Consolas,monospace;max-height:300px;overflow:auto}
+  .log div{padding:2px 0;border-bottom:1px dashed rgba(255,255,255,.04)}
+  .log .cur{color:var(--ok)}
+  .log .k1{color:var(--for)} .log .k2{color:var(--while)} .log .k3{color:var(--stage)} .log .k4{color:var(--human)}
+  /* 当前步骤说明 */
+  .narration{background:linear-gradient(135deg,#16233a,#111a2b);border:1px solid #2f4368;
+    border-radius:12px;padding:14px 18px;margin-bottom:16px;min-height:74px}
+  .narration .h{font-size:11px;color:var(--muted);margin-bottom:4px}
+  .narration .t{font-size:15px;font-weight:700}
+  .narration .d{font-size:12.5px;color:#bacbe4;margin-top:4px}
+  /* 时间线 */
+  .timeline{display:flex;gap:0;flex-wrap:wrap;margin-top:6px}
+  .tl{font-size:11px;padding:5px 9px;border-right:1px solid var(--line);color:var(--muted);cursor:pointer}
+  .tl:last-child{border-right:none}
+  .tl.on{color:var(--ok);background:rgba(61,220,132,.1)}
+  .tl.past{color:#9fb3d1}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:8px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+  .foot{color:var(--muted);font-size:11.5px;margin-top:14px;line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>真正的外循环 · 机制演示</h1>
+  <div class="sub">任务《写〈计算机网络〉教案》· 真实运行数据 · <b>for 遍历子项</b> + <b>while 反复改到达标</b> + <b>阶段提示词回填</b> + 半自动（写操作停人）</div>
+
+  <div class="bar">
+    <button class="primary" id="play">▶ 自动播放</button>
+    <button id="prev">← 上一步</button>
+    <button id="next">下一步 →</button>
+    <button id="reset">↻ 重置</button>
+    <div class="spacer"></div>
+    <div class="speed">速度 <input type="range" id="speed" min="600" max="2600" step="200" value="1400"></div>
+    <div class="stepno" id="stepno">步骤 1 / 11</div>
+  </div>
+
+  <div class="narration" id="narration"></div>
+  <div class="timeline" id="timeline"></div>
+
+  <div class="cols">
+    <div>
+      <div class="card">
+        <h2><span class="tag t-for">FOR</span> 阶段与子项 · 完成度</h2>
+        <div id="lanes"></div>
+        <div class="legend">
+          <span><i style="background:var(--stage)"></i>阶段推进</span>
+          <span><i style="background:var(--while)"></i>迭代中</span>
+          <span><i style="background:var(--ok)"></i>达标</span>
+          <span><i style="background:var(--human)"></i>停人</span>
+        </div>
+      </div>
+      <div class="card">
+        <h2><span class="tag t-human">人在回路</span> 当前关卡</h2>
+        <div id="gate" style="font-size:13px;color:#bacbe4"></div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <h2><span class="tag t-stage">提示词</span> 本轮实际提示词（含回填/修复）</h2>
+        <div class="prompt" id="prompt"></div>
+      </div>
+      <div class="card">
+        <h2>执行日志</h2>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    机制说明：<b style="color:var(--for)">for</b> 按 stage 顺序遍历子项；<b style="color:var(--while)">while</b> 同一子项反复「生成→校验→改」直到完成度达标或到 max_rounds；
+    未达标时把<b style="color:var(--warn)">未满足条件写进下一轮提示词</b>自动修复；阶段推进时把<b style="color:var(--stage)">上一阶段产出拼进下一阶段提示词</b>；
+    写操作/发布停在 <b style="color:var(--human)">waiting_for_user</b> 交人，人确认后才落地。自动触发默认关、每 tick 只跑一轮。
+  </div>
+</div>
+
+<script>
+// 真实演示数据（来自 EGO 真机 ot_4abfbd71dae740c1）
+const STAGES = [
+  {id:1, name:"阶段 1 · 课程导入", items:[{seq:0,label:"课程导入"}]},
+  {id:2, name:"阶段 2 · 新授讲解", items:[{seq:1,label:"新授讲解"}]},
+];
+const MAX = 3;
+
+const P0 = `任务目标：写《计算机网络》教案
+全局策略：按目标合理安排
+当前子项：课程导入
+请针对这一项给出完整、自包含、可直接使用的正文。`;
+const P1 = P0 + `
+
+【上一轮未达标，请针对下面问题修改产物；满意的保留，只改被指出的问题】
+- 有完整结构
+- 教案未见「新授」环节的明显标记
+- 教案未见「练习」环节的明显标记`;
+const P2 = `【阶段上下文（系统提示词回填）】
+当前阶段：2  已完成阶段产出：阶段1
+上一阶段（第 1 阶段）产出摘要：
+  - 课程导入: 《计算机网络》教学设计方案 课程名称：计算机网络概论 授课对象：大一学生 授课时长：45分钟 教学目标：1.理解计算机网络基本概念…
+
+任务目标：写《计算机网络》教案
+当前子项：新授讲解
+请针对这一项给出完整、自包含、可直接使用的正文。`;
+const P3 = P2 + `
+
+【上一轮未达标，请针对下面问题修改产物；满意的保留，只改被指出的问题】
+- 有完整结构
+- 教案未见「练习」环节的明显标记
+- 教案未见「小结」环节的明显标记`;
+
+// 每步：title / desc / tag / stage / items状态 / gate / prompt / kind / logs增量
+const STEPS = [
+  {t:"启动任务", d:"创建任务：2 个子项分 2 阶段，验收条件「有完整结构」，while 迭代上限 3。引擎尚未运行。",
+   tag:"for", stage:0, done:[0,0], rounds:[0,0], gate:"未启动 —— 等待人点「自动推进」",
+   prompt:"（任务刚建好，还没有提示词）", k:"init",
+   logs:[["k1","[init] 任务创建：ot_4abf…  item0=S1 课程导入  item1=S2 新授讲解  acceptance=有完整结构  max_rounds=3"]]},
+
+  {t:"for 进入阶段 1", d:"current_stage=1。for 循环按 stage 顺序遍历子项，只有当前阶段的任务可执行（_stage_runnable）。",
+   tag:"for", stage:1, done:[0,0], rounds:[0,0], gate:"自动运行中 —— for 遍历，无需人介入",
+   prompt:P0, k:"for",
+   logs:[["k1","[for] current_stage=1 → 选中 item0 课程导入（stage=1）"]]},
+
+  {t:"while 第 1 轮 · 生成", d:"LLM 生成教案：只有「导入 + 新授」两个标题，缺「练习 / 小结」。round_no 0→1。",
+   tag:"while", stage:1, done:[0,0], rounds:[1,0], gate:"自动运行中 —— 产出/校验自动，不停人",
+   prompt:P0, k:"while",
+   logs:[["k2","[while] item0 round1 → LLM 生成（缺练习/小结）"],
+         ["k2","[validate] WARN 教案未见「练习」「小结」环节 → 未达标"]]},
+
+  {t:"while 修复提示回填", d:"校验未达标 → 把「有完整结构 + 未见练习/小结」写进下一轮提示词（instruction）。这就是自动修复，不是等人提意见。",
+   tag:"while", stage:1, done:[0,0], rounds:[1,0], gate:"自动运行中 —— 修复提示自动回填",
+   prompt:P1, k:"repair",
+   logs:[["k2","[repair] 未满足条件写入 instruction → build_repair_hint()"],
+         ["k2","[loop] while 继续：round1 < max_rounds=3"]]},
+
+  {t:"while 第 2 轮 · 达标", d:"LLM 按修复提示补全四环节 → 校验 PASS → done=true。item0 共 2 轮达标。",
+   tag:"while", stage:1, done:[1,0], rounds:[2,0], gate:"自动运行中 —— 完成度达标",
+   prompt:P1, k:"done",
+   logs:[["k2","[while] item0 round2 → 生成完整教案（导入/新授/练习/小结）"],
+         ["k2","[validate] PASS → item0.done=true（2 轮达标）"]]},
+
+  {t:"for 推进阶段 2 + 提示词回填", d:"阶段 1 全部完成 → current_stage=2。build_stage_context() 把阶段 1 的产出摘要拼进阶段 2 子项的提示词。",
+   tag:"stage", stage:2, done:[1,0], rounds:[2,0], gate:"自动运行中 —— 阶段自动推进",
+   prompt:P2, k:"stage",
+   logs:[["k3","[for] stage1 全部 done → _advance_stage_if_ready() → current_stage=2"],
+         ["k3","[backfill] 阶段1产出摘要 → 拼入 item1 提示词（【阶段上下文】）"]]},
+
+  {t:"while 第 1 轮 · 阶段 2", d:"阶段 2 子项的提示词已带「阶段上下文回填」，消费阶段 1 产出后生成新授讲解 —— 首轮仍缺练习/小结。",
+   tag:"while", stage:2, done:[1,0], rounds:[2,1], gate:"自动运行中 —— 提示词已含上一阶段产出",
+   prompt:P2, k:"while",
+   logs:[["k2","[while] item1 round1（提示词含【阶段上下文回填】）→ 缺练习/小结"],
+         ["k2","[validate] WARN → 未达标"]]},
+
+  {t:"while 修复 → 第 2 轮", d:"再次把未满足条件写进提示词，进入第 2 轮。",
+   tag:"while", stage:2, done:[1,0], rounds:[2,1], gate:"自动运行中 —— 修复提示自动回填",
+   prompt:P3, k:"repair",
+   logs:[["k2","[repair] 未满足条件写入 instruction"],["k2","[loop] while 继续"]]},
+
+  {t:"全部达标 → 停在人这里", d:"item1 第 2 轮达标，2/2 完成。exit_reason=waiting_for_user —— 写操作前停下来交人，暂停≠结束。",
+   tag:"human", stage:2, done:[1,1], rounds:[2,2], gate:"⏸ waiting_for_user —— 等你确认后再落地（写操作停人）",
+   prompt:P3, k:"wait",
+   logs:[["k2","[while] item1 round2 → PASS → done=true"],
+         ["k4","[gate] all items done → exit_reason=waiting_for_user（停人，done 保持 False）"]]},
+
+  {t:"人点「提交」→ 定稿", d:"半自动的「人」这一环：人确认定稿。任务 status=completed，exit_reason 归位 all_done。",
+   tag:"human", stage:2, done:[1,1], rounds:[2,2], gate:"人已确认 → 进入落地",
+   prompt:P3, k:"human",
+   logs:[["k4","[human] 人点「提交」→ outer.task_submit"],
+         ["k4","[status] completed, exit_reason=all_done"]]},
+
+  {t:"产物落地 + 核对入口", d:"教案类 → workbench.draft 待审草稿（ID 10）。不自动发布；对话出现「去工作台核对」入口。人在回路闭环。",
+   tag:"human", stage:2, done:[1,1], rounds:[2,2], gate:"✅ 闭环完成 —— 产物待审，人工核对后使用",
+   prompt:P3, k:"land",
+   logs:[["k4","[land] workbench.draft → AI_ARTIFACT_DRAFT id=10（待审核，不自动发布）"],
+         ["k4","[done] 对话：已定稿…[去工作台核对](/workbench)"]]},
+];
+
+let cur=0, timer=null;
+const $=id=>document.getElementById(id);
+function hl(html){ // 高亮提示词里的三类回填
+  return html.replace(/【阶段上下文[\s\S]*?backfill-end】/g,'')
+    .replace(/【阶段上下文（系统提示词回填）】/g,'<span class="hl-stage">【阶段上下文（系统提示词回填）】</span>')
+    .replace(/当前阶段：(\d)/g,'当前阶段：<span class="hl-stage">$1</span>')
+    .replace(/【上一轮未达标[^\n]*/g,m=>'<span class="hl-repair">'+m+'</span>')
+    .replace(/^(\s*- .*)$/gm,m=>'<span class="hl-repair">'+m+'</span>');
+}
+function render(){
+  const s=STEPS[cur];
+  $('stepno').textContent=`步骤 ${cur+1} / ${STEPS.length}`;
+  const tagMap={for:['FOR','t-for'],while:['WHILE','t-while'],stage:['STAGE','t-stage'],human:['HUMAN','t-human'],init:['INIT','t-for']};
+  const [tn,tc]=tagMap[s.tag]||tagMap.for;
+  $('narration').innerHTML=`<div class="h"><span class="tag ${tc}">${tn}</span> 第 ${cur+1} 步</div><div class="t">${s.t}</div><div class="d">${s.d}</div>`;
+  // 阶段泳道
+  $('lanes').innerHTML=STAGES.map(st=>{
+    const active=st.id===s.stage;
+    const items=st.items.map(it=>{
+      const si=it.seq, done=s.done[si], rounds=s.rounds[si];
+      const running=!done && active && rounds>0;
+      const dots=Array.from({length:MAX},(_,i)=>`<span class="dot ${i<rounds?(done?'ok':'run'):''}"></span>`).join('');
+      return `<div class="item ${done?'done':(running?'running':'')}">
+        <div class="nm">${it.label}<span class="badge ${done?'b-done':(running?'b-run':'')}">${done?'达标':(running?`迭代 ${rounds}/${MAX}`:'待执行')}</span></div>
+        <div class="meta">stage ${st.id} · 验收：有完整结构</div><div class="dots">${dots}</div></div>`;
+    }).join('');
+    return `<div class="lane ${active?'active':''}"><div class="lane-head"><b>${st.name}</b><span>${active?'◀ 当前阶段':''}</span></div><div class="items">${items}</div></div>`;
+  }).join('');
+  $('gate').innerHTML=`<span class="tag ${s.tag==='human'?'t-human':(s.tag==='stage'?'t-stage':'t-for')}">关卡</span> ${s.gate}`;
+  $('prompt').innerHTML=hl(s.prompt);
+  // 日志：累积到当前步
+  let logs=[];
+  for(let i=0;i<=cur;i++) logs=logs.concat(STEPS[i].logs);
+  $('log').innerHTML=logs.map((l,i)=>`<div class="${i===logs.length-1?'cur':''}"><span class="${l[0]}">${l[1]}</span></div>`).join('');
+  $('log').scrollTop=$('log').scrollHeight;
+  // 时间线
+  $('timeline').innerHTML=STEPS.map((x,i)=>`<span class="tl ${i===cur?'on':(i<cur?'past':'')}" data-i="${i}">${i+1}.${x.t}</span>`).join('');
+  document.querySelectorAll('.tl').forEach(e=>e.onclick=()=>{cur=+e.dataset.i;stop();render()});
+}
+function stop(){if(timer){clearInterval(timer);timer=null;$('play').textContent='▶ 自动播放'}}
+function play(){
+  if(timer){stop();return}
+  $('play').textContent='⏸ 暂停';
+  timer=setInterval(()=>{if(cur>=STEPS.length-1){stop();return}cur++;render()},+$('speed').value);
+}
+$('play').onclick=play;
+$('next').onclick=()=>{stop();if(cur<STEPS.length-1){cur++;render()}};
+$('prev').onclick=()=>{stop();if(cur>0){cur--;render()}};
+$('reset').onclick=()=>{stop();cur=0;render()};
+render();
+</script>
+</body>
+</html>
