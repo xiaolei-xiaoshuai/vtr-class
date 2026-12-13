@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>外循环工作台 · 重设计方案对比</title>
+<style>
+  :root{
+    --bg:#f5f7fb; --card:#fff; --ink:#1f2d3d; --muted:#7a8aa3; --line:#e3e9f2;
+    --blue:#2563eb; --blue-l:#eaf1ff; --green:#16a34a; --green-l:#e9f8ee;
+    --orange:#ea8a1f; --orange-l:#fff3e2; --purple:#7c5cbf; --purple-l:#f1ebff;
+    --red:#dc4b5e; --red-l:#fdecef; --shadow:0 8px 30px rgba(30,50,90,.08);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.7 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif}
+  .wrap{max-width:1200px;margin:0 auto;padding:26px 24px 80px}
+  h1{font-size:24px;margin:0 0 4px}
+  .top-sub{color:var(--muted);font-size:13px;margin-bottom:18px}
+  .tabs{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 16px;cursor:pointer;font-size:13.5px;color:var(--muted)}
+  .tab.on{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:700;box-shadow:0 4px 14px rgba(37,99,235,.25)}
+  .plan{display:none}
+  .plan.on{display:block}
+  .intro{background:linear-gradient(135deg,#eef3ff,#f7faff);border:1px solid #d7e3ff;border-radius:12px;padding:14px 18px;margin-bottom:16px}
+  .intro b{color:var(--blue)}
+  .intro .why{color:#4a5b78;font-size:13px;margin-top:4px}
+  .stagebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+  .stagebar span{font-size:12px;color:var(--muted);margin-right:4px}
+  .stagebar button{border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 11px;font-size:12px;cursor:pointer;color:var(--muted)}
+  .stagebar button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .frame{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden;max-width:760px;margin:0 auto}
+  .frame-head{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+  .frame-head .t{font-weight:700;font-size:15px}
+  .frame-head .m{font-size:11px;color:var(--muted)}
+  .frame-body{padding:20px}
+
+  /* 通用小组件 */
+  .steps{display:flex;align-items:center;gap:0;margin:6px 0 22px}
+  .step{flex:1;text-align:center;position:relative;font-size:12px;color:var(--muted)}
+  .step .num{width:28px;height:28px;border-radius:50%;background:#eef2f8;border:2px solid #dbe3ef;display:inline-flex;align-items:center;justify-content:center;font-weight:700;margin-bottom:4px;color:var(--muted)}
+  .step.on .num{background:var(--blue);border-color:var(--blue);color:#fff}
+  .step.done .num{background:var(--green);border-color:var(--green);color:#fff}
+  .step.on{color:var(--blue);font-weight:700}
+  .step.done{color:var(--green)}
+  .step::after{content:"";position:absolute;top:13px;left:calc(50% + 18px);width:calc(100% - 36px);height:2px;background:#e3e9f2;z-index:0}
+  .step:last-child::after{display:none}
+  .step.done::after{background:var(--green)}
+  .hero{text-align:center;padding:18px 10px 22px}
+  .hero .icon{font-size:40px;line-height:1}
+  .hero h2{font-size:20px;margin:10px 0 6px}
+  .hero p{color:var(--muted);font-size:13px;margin:0 auto;max-width:460px}
+  .atn{display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:11px 20px;font-size:13.5px;cursor:pointer;color:var(--ink)}
+  .btn:hover{background:#f7f9fc}
+  .btn.pri{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:700;padding:12px 28px;font-size:14px;box-shadow:0 4px 14px rgba(37,99,235,.25)}
+  .btn.ok{background:var(--green);color:#fff;border-color:var(--green);font-weight:700}
+  .btn.ghost{background:#fff;color:var(--muted)}
+  .detail{margin-top:16px;border-top:1px dashed var(--line);padding-top:12px}
+  .detail summary{cursor:pointer;font-size:12px;color:var(--muted)}
+  .items{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .chip{border:1px solid var(--line);border-radius:8px;padding:8px 11px;font-size:12px;background:#fafbfe}
+  .chip .s{color:var(--purple);font-size:10px}
+  .chip.done{border-color:var(--green);background:var(--green-l)}
+  .chip.run{border-color:var(--orange);background:var(--orange-l)}
+  .spin{display:inline-block;width:13px;height:13px;border:2px solid #cfe0ff;border-top-color:var(--blue);border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-right:6px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  /* 方案B 对话式 */
+  .chat{background:#f7f9fc;border-radius:12px;padding:16px;max-height:430px;overflow:auto}
+  .msg{display:flex;gap:9px;margin-bottom:14px}
+  .av{width:30px;height:30px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+  .av.me{background:#9aa8bd}
+  .bubble{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 13px;font-size:13px;max-width:560px}
+  .bubble.me{background:var(--blue-l);border-color:#d7e3ff}
+  .mini-card{border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin-top:8px;background:#fcfdff}
+  .mini-card b{font-size:13px}
+  .mini-card p{margin:5px 0 0;font-size:12px;color:var(--muted)}
+  .quick{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+  .quick button{border:1px solid #d7e3ff;background:var(--blue-l);color:var(--blue);border-radius:18px;padding:5px 12px;font-size:12px;cursor:pointer}
+
+  /* 方案C 仪表盘 */
+  .cta{background:linear-gradient(100deg,var(--green-l),#f4fbf6);border:1px solid #bfe6cd;border-radius:12px;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  .cta .txt b{font-size:15px;color:var(--green)}
+  .cta .txt p{margin:3px 0 0;font-size:12.5px;color:#4a6b56}
+  .dash{display:grid;grid-template-columns:210px 1fr;gap:16px;margin-top:16px}
+  .panel{border:1px solid var(--line);border-radius:11px;padding:14px}
+  .panel h4{margin:0 0 10px;font-size:13px}
+  .tl{font-size:12px;padding:7px 0;border-left:2px solid #e3e9f2;padding-left:12px;position:relative;color:var(--muted)}
+  .tl::before{content:"";position:absolute;left:-5px;top:11px;width:8px;height:8px;border-radius:50%;background:#dbe3ef}
+  .tl.done{color:var(--green);border-color:var(--green)}
+  .tl.done::before{background:var(--green)}
+  .tl.on{color:var(--blue);border-color:var(--blue);font-weight:700}
+  .tl.on::before{background:var(--blue)}
+  .prod{border:1px solid var(--line);border-radius:9px;padding:11px 13px;margin-bottom:9px;background:#fcfdff}
+  .prod b{font-size:13px}
+  .prod .warn{color:var(--orange);font-size:11px;margin-top:5px;background:var(--orange-l);border-radius:5px;padding:3px 7px;display:inline-block}
+  .prod .ok{color:var(--green);font-size:11px;margin-top:5px}
+  .action{border-top:1px solid var(--line);padding-top:14px;margin-top:16px;display:flex;gap:10px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+  .action .hint{margin-right:auto;font-size:12px;color:var(--muted)}
+  .score{margin-top:18px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:13px}
+  .score h4{margin:0 0 8px;font-size:14px}
+  .score ul{margin:0;padding-left:18px;color:#4a5b78}
+  .score li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>外循环工作台 · 重设计方案</h1>
+  <div class="top-sub">同一个任务《做一个二叉树的演讲PPT》，三种交互设计。点上方状态切换，看不同阶段用户看到什么、该点哪里。</div>
+
+  <div class="tabs">
+    <div class="tab on" data-p="a">方案 A · 一步一屏（引导式）</div>
+    <div class="tab" data-p="b">方案 B · 对话卡片（聊天式）</div>
+    <div class="tab" data-p="c">方案 C · 聚焦仪表盘（透明式）</div>
+  </div>
+
+  <!-- ============ 方案 A ============ -->
+  <div class="plan on" id="a">
+    <div class="intro"><b>方案 A：一步一屏</b><div class="why">把阶段/迭代/校验全藏进「查看细节」。任何时刻只告诉你：现在轮到谁、你该点哪一个按钮。适合不想懂机制、只想被牵着走的用户。</div></div>
+    <div class="stagebar"><span>模拟状态：</span>
+      <button class="st on" data-s="0">① 待启动</button>
+      <button class="st" data-s="1">② 系统运行中</button>
+      <button class="st" data-s="2">③ 轮到你确认</button>
+      <button class="st" data-s="3">④ 已完成</button>
+    </div>
+    <div class="frame"><div class="frame-head"><span class="t">外循环工作台 · 二叉树的演讲PPT</span><span class="m">任务卡</span></div>
+      <div class="frame-body">
+        <div class="steps">
+          <div class="step on" data-k="0"><div class="num">1</div><div>设定目标</div></div>
+          <div class="step" data-k="1"><div class="num">2</div><div>自动完成</div></div>
+          <div class="step" data-k="2"><div class="num">3</div><div>你确认/改</div></div>
+          <div class="step" data-k="3"><div class="num">4</div><div>定稿</div></div>
+        </div>
+        <div id="a-hero" class="hero"></div>
+        <details class="detail"><summary>查看细节（阶段、迭代、校验）—— 一般不用点</summary>
+          <div class="items" id="a-items"></div>
+        </details>
+      </div>
+    </div>
+    <div class="score"><h4>解决什么</h4><ul>
+      <li>一屏一个决定：不再十一堆按钮并列，用户不会懵。</li>
+      <li>用进度条告诉用户"在第几步"，消除"卡住了吗"的焦虑。</li>
+      <li>机制细节默认折叠，想看再看，不为难普通用户。</li>
+    </ul></div>
+  </div>
+
+  <!-- ============ 方案 B ============ -->
+  <div class="plan" id="b">
+    <div class="intro"><b>方案 B：对话卡片</b><div class="why">不做独立复杂面板，把工作台塞进对话流：Bot 像同事一样汇报"我做完前两页了，你看下"，你在输入框说话或点快捷按钮。最像 IM，最自然。</div></div>
+    <div class="stagebar"><span>模拟状态：</span>
+      <button class="st" data-s="0">① 刚发起</button>
+      <button class="st" data-s="1">② 执行中</button>
+      <button class="st on" data-s="2">③ 待你回复</button>
+      <button class="st" data-s="3">④ 已定稿</button>
+    </div>
+    <div class="frame"><div class="frame-head"><span class="t">智能体对话 · 二叉树PPT</span><span class="m">聊天式工作台</span></div>
+      <div class="frame-body"><div class="chat" id="b-chat"></div>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <input id="b-input" placeholder="说点什么，例如：第三页改成红黑树对比…" style="flex:1;border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:13px">
+          <button class="btn pri" id="b-send">发送</button>
+        </div>
+      </div>
+    </div>
+    <div class="score"><h4>解决什么</h4><ul>
+      <li>用户不用学新界面——他会聊天就会用。</li>
+      <li>"提意见"变成自然说话，不必找那个文本框。</li>
+      <li>Bot 主动汇报进度，人不需要盯着看状态。</li>
+    </ul></div>
+  </div>
+
+  <!-- ============ 方案 C ============ -->
+  <div class="plan" id="c">
+    <div class="intro"><b>方案 C：聚焦仪表盘</b><div class="why">保留信息透明（进度、校验、产物都在），但用顶部醒目横幅回答"下一步做什么"，把三按钮降级为底部行动区。适合想掌控细节、又不想被堆 overwhelm 的用户。</div></div>
+    <div class="stagebar"><span>模拟状态：</span>
+      <button class="st" data-s="0">① 待启动</button>
+      <button class="st" data-s="1">② 运行中</button>
+      <button class="st on" data-s="2">③ 待确认</button>
+      <button class="st" data-s="3">④ 已完成</button>
+    </div>
+    <div class="frame"><div class="frame-head"><span class="t">外循环工作台 · 二叉树的演讲PPT</span><span class="m">透明仪表盘</span></div>
+      <div class="frame-body">
+        <div id="c-cta"></div>
+        <div class="dash">
+          <div class="panel"><h4>进度</h4><div id="c-tl"></div></div>
+          <div class="panel"><h4>产物与校验</h4><div id="c-prod"></div></div>
+        </div>
+        <div class="action" id="c-action"></div>
+      </div>
+    </div>
+    <div class="score"><h4>解决什么</h4><ul>
+      <li>一条醒目 CTA 直接回答"现在点哪"，不再一列按钮让人选。</li>
+      <li>进度和校验仍然可见，满足想透明的人，但放在次要位置。</li>
+      <li>主按钮随状态变化（启动→核对→定稿），不会一直高亮同一个。</li>
+    </ul></div>
+  </div>
+</div>
+
+<script>
+const PAGES=[
+  {n:"第 1 页 · 什么是树", warn:"", done:true},
+  {n:"第 2 页 · 二叉树定义", warn:"", done:true},
+  {n:"第 3 页 · 遍历算法", warn:"⚠ 缺少图示说明", done:false},
+];
+const HERO={
+  0:{icon:"📋",title:"任务已就绪",desc:"系统已把「二叉树演讲PPT」拆成 3 页。点下面按钮，系统会自动逐页生成、校验、修正，一直到达标。",btn:"<button class='btn pri' data-act='start'>▶ 开始自动完成</button>",st:0},
+  1:{icon:"<span class='spin'></span>",title:"系统正在工作",desc:"正在生成第 3 页，并自动检查每页是否完整。你不用做任何事，等它跑完会通知你。",btn:"<button class='btn ghost' disabled>运行中，请稍候…</button>",st:1},
+  2:{icon:"👀",title:"轮到你了：看一眼、点个头",desc:"3 页已生成并自动校验，第 3 页有个小提醒。没问题就定稿，想改就直接说哪里要改。",btn:"<button class='btn ok' data-act='done'>✓ 看好了，定稿</button><button class='btn' data-act='edit'>✎ 我提点意见</button>",st:2},
+  3:{icon:"🎉",title:"已定稿并保存",desc:"产物已存为待审草稿。你可以去工作台核对后使用。",btn:"<button class='btn' data-act='re'>重新演示</button>",st:3},
+};
+function renderA(s){
+  const h=HERO[s];
+  document.getElementById('a-hero').innerHTML=`<div class="icon">${h.icon}</div><h2>${h.title}</h2><p>${h.desc}</p><div class="atn">${h.btn}</div>`;
+  document.querySelectorAll('#a .step').forEach((e,i)=>{e.className='step'+(i===h.st?' on':(i<h.st?' done':''))});
+  const st=s;
+  document.getElementById('a-items').innerHTML=PAGES.map((p,i)=>{
+    const cls=i<st?'done':(i===st?'run':'');
+    const tag=i<st?'✓ 达标':(i===st?'🔄 生成中':'待执行');
+    return `<div class="chip ${cls}">${p.n}<span class="s"> · ${tag}</span></div>`;
+  }).join('');
+  document.querySelectorAll('#a [data-act]').forEach(b=>b.onclick=()=>{
+    const a=b.dataset.act;
+    if(a==='start'){setA(1);setTimeout(()=>setA(2),2500)}
+    else if(a==='done')setA(3);
+    else if(a==='edit'){document.getElementById('a-hero').querySelector('h2').textContent='你说：第三页加个图示';}
+    else if(a==='re')setA(0);
+  });
+}
+function setA(s){renderA(s);document.querySelectorAll('#a .st').forEach((b,i)=>b.classList.toggle('on',i===s))}
+
+const CHAT={
+  0:[['bot','你好，我来帮你做二叉树演讲PPT。我会分 3 页生成，每页做完自动检查，最后给你确认。',null]],
+  1:[['bot','开始做了：第 1、2 页已生成并通过校验，正在做第 3 页…',null]],
+  2:[['bot','3 页都生成好了，请你过目：',[
+      {n:'第 1 页 · 什么是树',w:''},{n:'第 2 页 · 二叉树定义',w:''},{n:'第 3 页 · 遍历算法',w:'⚠ 缺图示'}]],
+     ['bot','第 3 页我标了个提醒，你看看要不要补一张图。没问题的话说「定稿」，要改直接说。',null]],
+  3:[['me','定稿吧',null],['bot','✓ 已定稿并存为待审草稿。产物在「工作台 → AI 产物」里可以核对。',null]],
+};
+function renderB(s){
+  let html='';
+  (CHAT[s]||[]).forEach(([who,text,cards])=>{
+    html+=`<div class="msg"><div class="av ${who==='me'?'me':''}">${who==='me'?'我':'🤖'}</div><div class="bubble ${who==='me'?'me':''}">${text}`;
+    if(cards) html+=cards.map(c=>`<div class="mini-card"><b>${c.n}</b>${c.w?`<p>${c.w}</p>`:'<p style="color:#16a34a">✓ 已校验</p>'}</div>`).join('');
+    if(who==='bot'&&s===2) html+=`<div class="quick"><button>定稿</button><button>第三页加个图示</button><button>换个讲法</button></div>`;
+    html+='</div></div>';
+  });
+  document.getElementById('b-chat').innerHTML=html;
+  document.getElementById('b-chat').scrollTop=9999;
+}
+function setB(s){renderB(s);document.querySelectorAll('#b .st').forEach((b,i)=>b.classList.toggle('on',i===s))}
+
+const CTA={
+  0:['📋 任务已就绪，点「开始」后系统自动逐页生成、校验、修正','点开始后你不用管，跑完会喊你','<button class="btn pri" data-act="start">▶ 开始自动完成</button>',''],
+  1:['<span class="spin"></span> 系统正在自动完成，已完成 2/3 页','运行中，无需操作','<button class="btn ghost" disabled>运行中…</button>','run'],
+  2:['👀 3 页已就绪，请你确认后定稿','第 3 页有个校验提醒，可直接改或定稿','<button class="btn ok" data-act="done">✓ 确认并定稿</button>','wait'],
+  3:['🎉 已定稿，产物存为待审草稿','去工作台核对后使用','<button class="btn" data-act="re">重新演示</button>',''],
+};
+function renderC(s){
+  const [t,d,b,cls]=CTA[s];
+  document.getElementById('c-cta').innerHTML=`<div class="cta" style="${cls==='run'?'border-color:#cfe0ff;background:#f2f7ff':''}"><div class="txt"><b style="${cls==='run'?'color:#2563eb':''}">${t}</b><p>${d}</p></div>${b}</div>`;
+  document.getElementById('c-tl').innerHTML=PAGES.map((p,i)=>{
+    const st=i<s-1?'done':(i===s-1&&s<4?'on':(s===4||i<s?'done':''));
+    return `<div class="tl ${st}">${p.n}</div>`;
+  }).join('');
+  document.getElementById('c-prod').innerHTML=PAGES.map((p,i)=>{
+    const shown=i<=s-1||s===4;
+    return `<div class="prod"><b>${p.n}</b>${shown?(p.warn?`<div class="warn">${p.warn}</div>`:'<div class="ok">✓ 已生成并通过校验</div>'):'<div style="color:#9aa8bd;font-size:11px;margin-top:4px">待生成</div>'}</div>`;
+  }).join('');
+  document.getElementById('c-action').innerHTML=`<span class="hint">${s===2?'主按钮只有一个：确认并定稿。要改可在上面产物卡片里直接说。':'细节都在上面，但你现在只需要看那条绿色/蓝色横幅。'}</span>${s===2?'<button class="btn">✎ 提意见</button>':''}`;
+  document.querySelectorAll('#c [data-act]').forEach(x=>x.onclick=()=>{
+    const a=x.dataset.act;
+    if(a==='start'){setC(1);setTimeout(()=>setC(2),2500)}
+    else if(a==='done')setC(3);
+    else if(a==='re')setC(0);
+  });
+}
+function setC(s){renderC(s);document.querySelectorAll('#c .st').forEach((b,i)=>b.classList.toggle('on',i===s))}
+
+// tabs
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
+  document.querySelectorAll('.plan').forEach(x=>x.classList.remove('on'));
+  t.classList.add('on');document.getElementById(t.dataset.p).classList.add('on');
+});
+// state buttons
+document.querySelectorAll('.plan').forEach(p=>{
+  p.querySelectorAll('.st').forEach(b=>b.onclick=()=>{
+    const s=+b.dataset.s;
+    if(p.id==='a')setA(s);else if(p.id==='b')setB(s);else setC(s);
+  });
+});
+document.getElementById('b-send').onclick=()=>{
+  const v=document.getElementById('b-input').value.trim();
+  if(!v)return;
+  const chat=document.getElementById('b-chat');
+  chat.insertAdjacentHTML('beforeend',`<div class="msg"><div class="av me">我</div><div class="bubble me">${v}</div></div>`);
+  document.getElementById('b-input').value='';chat.scrollTop=9999;
+};
+renderA(0);renderB(2);renderC(2);
+</script>
+</body>
+</html>
