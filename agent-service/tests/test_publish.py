@@ -80,3 +80,68 @@ def test_publish_skips_fake_token_and_missing_course():
     fake_jwt = "a.b.c"
     assert publish_content(title="教案", content="x", course_id="", token=fake_jwt)["reason"] == "no_course"
     assert publish_content(title="课堂小结", content="x", course_id=10, token=fake_jwt)["reason"] == "not_exportable"
+
+
+def test_agent_state_declares_artifact_publish_channel():
+    """LangGraph 只保留 schema 里声明的键：漏声明会让「已放到课程」这句凭空消失。"""
+    from app.graph.main_agent import AgentState
+
+    assert "artifactPublish" in AgentState.__annotations__
+
+
+def test_auto_publish_sets_state_and_reply_note():
+    from app.graph import main_agent
+
+    state = {"token": "a.b.c", "courseId": 20}
+    data = {
+        "id": 19,
+        "title": "备课教案",
+        "taskType": "LESSON_PLAN",
+        "content": "# 教案正文",
+        "courseId": 20,
+    }
+    published = {
+        "published": True,
+        "courseName": "数据结构",
+        "resourceLabel": "教案",
+        "coursewareId": "17",
+        "path": "/courseware/lesson-plan?courseId=20&resourceId=17",
+    }
+    with patch("app.publish.publish_content", return_value=published):
+        main_agent._auto_publish_artifact(state, "workbench.lesson_plan", {"courseId": 20}, data)
+    assert state["artifactPublish"]["published"] is True
+    note = main_agent._published_note(state)
+    assert "已放到《数据结构》" in note
+    assert "打开教案" in note
+
+
+def test_published_note_silent_for_non_exportable():
+    from app.graph import main_agent
+
+    assert main_agent._published_note({"artifactPublish": {"published": False, "reason": "not_exportable"}}) == ""
+    assert main_agent._published_note({}) == ""
+
+
+def test_outline_json_becomes_speakable_slides():
+    """工作台「课件大纲」是节点树：不能把裸 JSON 倒进 PPT。"""
+    import json
+
+    from app.office_export import normalize_content
+
+    nodes = {
+        "version": 1,
+        "nodes": [
+            {"id": "root", "parentId": None, "name": "数据结构·二叉树 课件大纲", "type": "core"},
+            {"id": "goal", "parentId": "root", "name": "课程目标：掌握定义与遍历", "type": "goal"},
+            {"id": "c1", "parentId": "root", "name": "第1章 树的引入", "type": "chapter"},
+            {"id": "s1", "parentId": "c1", "name": "1.1 线性结构的局限", "type": "section"},
+        ],
+    }
+    title, markdown = normalize_content(json.dumps(nodes, ensure_ascii=False))
+    assert title == "数据结构·二叉树 课件大纲"
+    assert markdown.startswith("# 数据结构·二叉树 课件大纲")
+    assert "## 第1章 树的引入" in markdown
+    assert "- 1.1 线性结构的局限" in markdown
+    assert "{" not in markdown
+    # 普通正文原样返回
+    assert normalize_content("# 教案正文") == ("", "# 教案正文")

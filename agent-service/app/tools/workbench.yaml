@@ -9,6 +9,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [courseId, message]
     defaults:
@@ -20,6 +22,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [courseId, message]
     defaults:
@@ -30,6 +34,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [courseId, message]
     defaults:
@@ -40,6 +46,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [courseId, message]
     defaults:
@@ -50,6 +58,8 @@ tools:
     risk: R2
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [courseId, message]
     defaults:
@@ -60,6 +70,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [courseId, message]
     defaults:
@@ -108,6 +120,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [message]
     defaults:
@@ -120,6 +134,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [message]
     defaults:
@@ -132,6 +148,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [message]
     defaults:
@@ -144,6 +162,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [message]
     defaults:
@@ -156,6 +176,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [message]
     defaults:
@@ -168,6 +190,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [message]
     defaults:
@@ -180,6 +204,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [message]
     defaults:
@@ -192,6 +218,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [message]
     defaults:
@@ -204,6 +232,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [message]
     defaults:
@@ -216,6 +246,8 @@ tools:
     risk: R2
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [message]
     defaults:
@@ -228,6 +260,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [message]
     defaults:
@@ -240,6 +274,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [message]
     defaults:
@@ -252,6 +288,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [message]
     defaults:
@@ -264,6 +302,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [message]
     defaults:
@@ -276,6 +316,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [message]
     defaults:
@@ -288,6 +330,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [message]
     defaults:
@@ -300,6 +344,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [message]
     defaults:
@@ -312,6 +358,8 @@ tools:
     risk: R1
     method: POST
     path: /api/ai/teaching-agent
+    # 后端要调大模型，30s 默认超时会把它掐断（实测 60~180s）
+    timeout: 240
     body: [courseId, message, agentTask, chapter, contextTitle, contextMeta]
     required: [message]
     defaults:

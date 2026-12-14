@@ -20,7 +20,7 @@ from typing import Any
 import httpx
 
 from app.config import VTR_BASE_URL
-from app.office_export import export_file
+from app.office_export import export_file, normalize_content
 
 _PPT_WORDS = ("PPT", "课件", "幻灯片", "演示文稿", "讲稿")
 _LESSON_WORDS = ("教案", "备课", "教学设计", "LESSON_PLAN")
@@ -129,6 +129,12 @@ def publish_content(
         return {"published": False, "reason": "empty_content"}
 
     course_id_int = int(str(course_id).strip())
+    # 工作台「课件大纲」给的是思维导图 JSON：先转成能讲的页面结构，
+    # 否则 PPT 里就是一屏裸 JSON；标题也顺手换成大纲根节点名。
+    suggested_title, normalized = normalize_content(content)
+    if suggested_title:
+        title = suggested_title
+        content = normalized
     course_name, chapter, section_id = _course_info(course_id_int, token)
     resource_type = "teaching-courseware" if export_kind == "pptx" else "lesson-plan"
     label = "教学课件" if export_kind == "pptx" else "教案"

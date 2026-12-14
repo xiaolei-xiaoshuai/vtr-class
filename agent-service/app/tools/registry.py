@@ -50,6 +50,9 @@ class ToolSpec:
     required: list[str] = field(default_factory=list)
     defaults: dict[str, Any] = field(default_factory=dict)
     multipart: bool = False
+    # 单次调用超时（秒）。默认 30s 够用于普通 CRUD；调大模型的工具
+    # （workbench.* 走 /api/ai/teaching-agent）要几十秒到几分钟，必须单独放宽。
+    timeout: float = 30.0
     # 内部工具：只给回滚/补偿用，不进路由、不出现在工具清单里
     internal: bool = False
 
@@ -80,6 +83,7 @@ def load_tools(force: bool = False) -> dict[str, ToolSpec]:
                 required=list(item.get("required") or []),
                 defaults=dict(item.get("defaults") or {}),
                 multipart=bool(item.get("multipart") or False),
+                timeout=float(item.get("timeout") or 30.0),
                 internal=bool(item.get("internal") or False),
             )
             tools[spec.name] = spec
@@ -301,7 +305,7 @@ def call_tool(spec: ToolSpec, args: dict[str, Any], token: str) -> Any:
     # Spring 会忽略多余 query，不影响功能。
 
     try:
-        with httpx.Client(timeout=30) as client:
+        with httpx.Client(timeout=spec.timeout) as client:
             if spec.multipart:
                 # multipart 上传：文件内容有两种来源——
                 #   1) filePath：agent-service 落盘的附件（对话里上传的文件）；

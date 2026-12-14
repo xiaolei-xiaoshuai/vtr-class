@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import datetime
 from pathlib import Path
@@ -43,6 +44,65 @@ def _safe_name(text: str, limit: int = 40) -> str:
     name = re.sub(r"[\\/:*?\"<>|\r\n\t]+", " ", str(text or "")).strip()
     name = re.sub(r"\s+", " ", name)
     return (name[:limit] or "AI 产物").strip()
+
+
+def _outline_json(text: str) -> dict | None:
+    """识别「课件大纲」的结构化产物（思维导图 JSON）。"""
+    body = str(text or "").strip()
+    if not body.startswith("{") or "nodes" not in body:
+        return None
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return None
+    nodes = data.get("nodes")
+    if not isinstance(nodes, list) or not nodes:
+        return None
+    if not all(isinstance(n, dict) and str(n.get("name") or "").strip() for n in nodes):
+        return None
+    return data
+
+
+def _outline_to_markdown(nodes: list[dict]) -> tuple[str, str]:
+    """思维导图节点 → Markdown：根标题 + 概览要点 + 每章一节、每节一条。
+
+    工作台「课件大纲」返回的是 JSON 节点树；直接当正文导出，PPT 里会是一屏
+    裸 JSON。这里转成人类能讲的页面结构。
+    """
+    by_parent: dict[str, list[dict]] = {}
+    for node in nodes:
+        by_parent.setdefault(str(node.get("parentId") or ""), []).append(node)
+    root = next(
+        (n for n in nodes if str(n.get("parentId") or "") in ("", "None", "null")),
+        nodes[0],
+    )
+    root_id = str(root.get("id") or "")
+    root_name = str(root.get("name") or "").strip()
+
+    lines = [f"# {root_name}"]
+    children = by_parent.get(root_id, [])
+    # 根下面没有子节点的「章」类节点（目标 / 方法 / 考核）先放成概览要点
+    overview = [c for c in children if not by_parent.get(str(c.get("id") or ""))]
+    for node in overview:
+        lines.append(f"- {str(node.get('name') or '').strip()}")
+    for node in children:
+        if node in overview:
+            continue
+        lines.append(f"## {str(node.get('name') or '').strip()}")
+        for child in by_parent.get(str(node.get("id") or ""), []):
+            lines.append(f"- {str(child.get('name') or '').strip()}")
+            for grand in by_parent.get(str(child.get("id") or ""), []):
+                lines.append(f"  - {str(grand.get('name') or '').strip()}")
+    return root_name, "\n".join(lines)
+
+
+def normalize_content(content: str) -> tuple[str, str]:
+    """返回（建议标题, 可导出的正文）。结构化大纲转成 Markdown，其余原样。"""
+    data = _outline_json(content)
+    if not data:
+        return "", content
+    title, markdown = _outline_to_markdown(data["nodes"])
+    return title, markdown
 
 
 def _sections(markdown: str) -> list[tuple[str, list[tuple[str, str]]]]:

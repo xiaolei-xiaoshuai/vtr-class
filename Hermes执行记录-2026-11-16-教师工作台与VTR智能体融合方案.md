@@ -5549,3 +5549,35 @@ owner 追问：「它生成了这个报告，它没有告诉我报告放在哪�
   - 走查产生的重复课件 id=16 已由教师账号删除（`status=DELETED`），保留 id=13（PPT）/ id=14（教案）作为用户那两份老产物的正式落位。
   - 截图：`e2e-12-artifacts-teacher.png`、`e2e-13-publish-dialog.png`、`e2e-14-course-courseware.png`、`e2e-15-course-lesson-plan.png`、`e2e-16-lesson-plan-drawer.png`。
   - 浏览器已交还用户，并还原为管理员（teaching-admin）登录态。
+
+### 96.14 真实场景复测：教师直接要一份教案 / 一份 PPT（2026-12-14）
+
+owner：「真实场景再测试一遍，如果成功了，那就行了吧。」——不看接口，按教师真实说法走一遍：
+「帮我写《数据结构》的教案」「出一份《数据结构》的课件大纲」，确认后看东西到底进没进课程。
+
+**这一遍暴露了 3 个真问题**（前一轮只验了 publish 本身，没验「从对话生成到落地」整条链）
+
+1）工具调用硬超时 30 秒，AI 生成要几十秒到 3 分钟
+- 现象：确认执行后回「连接 VTR 失败：timed out，数据没有被改动」，但后端其实还在生成。
+- 根因：`app/tools/registry.py` 统一 `httpx.Client(timeout=30)`，而 `workbench.*` 走 `/api/ai/teaching-agent` 要调大模型（后端自己 read-timeout 180s）。
+- 修：`ToolSpec.timeout`（默认 30s）+ YAML 可覆盖；`workbench.yaml` 里 24 个 AI 生成工具统一 `timeout: 240`。
+
+2）LangGraph 把没声明的 state 键丢掉了
+- 现象：文件确实建成了课程资源，但回复里没有「已放到《数据结构》→ 教学课件」这句。
+- 根因：`AgentState` 是 `TypedDict`，LangGraph 只给 schema 里声明的键建通道；`artifactPublish` 没声明 → `execute` 写进去、`respond` 读不到（`_published_note` 返回空）。
+- 修：`AgentState` 增加 `artifactPublish: dict[str, Any]` 并注明原因；补回归测试（漏声明就红）。
+
+3）工作台「课件大纲」是思维导图 JSON，直接导出等于把裸 JSON 倒进 PPT
+- 现象：`workbench.ppt_outline` 的产物正文是 `{"version":1,"nodes":[…]}`，导出的 PPT 一屏 JSON。
+- 修：`office_export.normalize_content()` 识别节点树 → `# 根标题` + 根下散点做概览页 + 每个 `chapter` 一节、`section` 一条要点；标题也用根节点名（`课件大纲` → `数据结构·二叉树 课件大纲`）。
+
+**附带确认的环境事实**
+- 后端必须带 `config/ai.env` 启动，否则 `KIMI_API_KEY` 为空，`workbench.*` 直接报「AI 服务尚未配置」；本轮改为读 env 重启后端后恢复正常。
+
+**实测（教师 demo-teacher，course 20 数据结构，全部走真实模型）**
+- 教案：`帮我写《数据结构》的教案` → 路由 `workbench.lesson_plan`（R1，需确认）→ 53s 生成 → AI 产物 id=19（11869 字）→ 自动落地 `courseware id=17`，`resourceType=lesson-plan`，`备课教案-20261214133239.docx`；docx 121 段、一~七级标题齐全；回复带「已放到《数据结构》→ 教案」。
+- PPT：`出一份《数据结构》的课件大纲` → `workbench.ppt_outline` → 39s → AI 产物 id=21 → `courseware id=19`，`teaching-courseware`，`数据结构·二叉树 课件大纲-20261214133652.pptx`；7 页（封面 / 概览 / 第1~4章 / 结束），每页要点可讲；回复带「已放到《数据结构》→ 教学课件：[打开教学课件](…)」。
+- 修完 1) 之前的半成品（`课件大纲-…pptx`，裸 JSON）已删除 `id=18 DELETED`；保留 17（教案）、19（课件）作为本轮证据。
+- 说明：外循环 `/loop …` 定稿落地这条链本轮未再跑整单（本地模型 4 阶段约 4 分钟），其落地函数 `_land_artifact` 与 `publish_content` 均已单测覆盖且上一轮真机跑通过。
+
+**测试**：`1357 passed`；路由评测 `225/225`。

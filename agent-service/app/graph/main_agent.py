@@ -76,6 +76,10 @@ class AgentState(TypedDict, total=False):
     chapterTitle: str
     coursewareTitle: str
     draftFallback: bool
+    # PPT / 教案 自动归档到课程的结果。
+    # 必须在这里声明：LangGraph 只给 schema 里声明的键建通道，
+    # 不声明的键在节点之间会被丢掉（回复里就少了「已放到《课程》→ 教案」这句）。
+    artifactPublish: dict[str, Any]
     usage: dict[str, Any]
     compensations: list[dict[str, Any]]
     failedStep: int
