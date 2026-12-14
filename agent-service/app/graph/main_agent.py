@@ -471,6 +471,21 @@ def _prepare_action(
     if tool_name == "courseware.upload":
         return dict(raw_args)
 
+    # 外循环建任务：标题里的《课程名》能对上已建课程时挂上 courseId，
+    # 这样定稿草稿才挂得住课程（按课程筛、课程详情里能找到）。对不上就照旧留空，不拦。
+    if tool_name == "outer.task_start":
+        args = normalize_args(spec, dict(raw_args))
+        if not args.get("courseId"):
+            name = str(raw_args.get("courseName") or "").strip()
+            if not name:
+                found = re.search(r"《([^》]{1,60})》", str(args.get("title") or ""))
+                name = found.group(1).strip() if found else ""
+            if name:
+                course_id = _resolve_course(dict(state), {"courseName": name})
+                if course_id:
+                    args["courseId"] = str(course_id)
+        return args
+
     # 学生提交作业：assignmentTitle → assignmentId（读「我的作业」）
     if tool_name == "student.submit_assignment":
         args = normalize_args(spec, raw_args)

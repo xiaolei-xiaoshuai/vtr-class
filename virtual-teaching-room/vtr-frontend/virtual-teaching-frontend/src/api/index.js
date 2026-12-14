@@ -419,6 +419,7 @@ export const aiApi = {
   reviewCourseResource: (id, action, remark) => request.post(`/ai/course-resources/${id}/review`, null, { params: { action, remark } }),
   reindexCourseResource: (id) => request.post(`/ai/course-resources/${id}/reindex`),
   agentArtifacts: (courseId) => request.get('/ai/teaching-agent/artifacts', { params: { courseId } }),
+  updateAgentArtifact: (id, payload) => request.put(`/ai/teaching-agent/artifacts/${id}`, payload),
   reviewAgentArtifact: (id, action, remark) => request.post(`/ai/teaching-agent/artifacts/${id}/review`, null, { params: { action, remark } }),
   evaluationCases: (courseId) => request.get(`/ai/evaluations/${courseId}/cases`),
   createEvaluationCase: (courseId, payload) => request.post(`/ai/evaluations/${courseId}/cases`, payload),

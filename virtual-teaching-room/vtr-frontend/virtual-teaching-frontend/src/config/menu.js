@@ -15,6 +15,11 @@ export const appMenus = [
     roles: ['TEACHER', 'ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN']
   },
   {
+    path: '/artifacts',
+    label: 'AI 产物',
+    roles: ['TEACHER', 'ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN']
+  },
+  {
     path: '/chat',
     label: '消息',
     roles: ['STUDENT', 'TEACHER', 'ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN']

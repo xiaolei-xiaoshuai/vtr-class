@@ -350,6 +350,8 @@ def init() -> None:
             # 内循环中断：模型做到一半问人（方案/权限），及人回答后的回复
             ("pending_question", "TEXT NOT NULL DEFAULT ''"),
             ("latest_user_reply", "TEXT NOT NULL DEFAULT ''"),
+            # 引擎是否正在跑（异常也要熄灯，前端靠它显示「正在工作」而不是退回开始页）
+            ("engine_running", "INTEGER NOT NULL DEFAULT 0"),
         ):
             if col not in task_cols2:
                 conn.execute(f"ALTER TABLE outer_task ADD COLUMN {col} {ddl}")
@@ -2545,6 +2547,7 @@ def _outer_task_row(row: sqlite3.Row) -> dict[str, Any]:
         "currentStage": int(row["current_stage"]) if "current_stage" in row.keys() else 1,
         "pendingQuestion": row["pending_question"] if "pending_question" in row.keys() else "",
         "latestUserReply": row["latest_user_reply"] if "latest_user_reply" in row.keys() else "",
+        "engineRunning": bool(row["engine_running"]) if "engine_running" in row.keys() else False,
         "createdAt": row["created_at"],
         "updatedAt": row["updated_at"],
     }
@@ -2608,9 +2611,12 @@ def set_outer_task_engine(
     exit_reason: str | None = None, current_stage: int | None = None,
     status: str | None = None, pending_question: str | None = None,
     latest_user_reply: str | None = None,
+    engine_running: bool | None = None,
 ) -> dict[str, Any] | None:
     """真正的外循环：更新任务级引擎字段（只更新传入的键）。"""
     sets, params = [], []
+    if engine_running is not None:
+        sets.append("engine_running=?"); params.append(1 if engine_running else 0)
     if auto_tick is not None:
         sets.append("auto_tick=?"); params.append(1 if auto_tick else 0)
     if max_rounds is not None:

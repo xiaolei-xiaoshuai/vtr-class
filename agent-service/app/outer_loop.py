@@ -136,21 +136,27 @@ def _land_artifact(
                 ),
             }
         if not is_exam:
-            result = call_tool(
-                get_tool("workbench.draft"),
-                {
-                    "title": title or "外循环生成产物（待审核）",
-                    "content": joined[:6000],
-                    "taskType": "LESSON_PLAN" if kind == "LESSON_PLAN" else "GENERIC",
-                },
-                token,
-            )
+            draft_args: dict[str, Any] = {
+                "title": title or "外循环生成产物（待审核）",
+                # 全文落地：以前截到 6000 字，长产物（多阶段教案）尾部被切掉且无人察觉。
+                "content": joined,
+                "taskType": "LESSON_PLAN" if kind == "LESSON_PLAN" else "GENERIC",
+            }
+            if course_id.isdigit():
+                # 关联了课程时挂上课程，草稿才能在课程详情/按课程筛选里被找到。
+                draft_args["courseId"] = int(course_id)
+            result = call_tool(get_tool("workbench.draft"), draft_args, token)
             artifact_id = result.get("id") if isinstance(result, dict) else result
             return {
                 "landed": True,
                 "landingType": "AI_ARTIFACT_DRAFT",
                 "landingRef": str(artifact_id or ""),
-                "landingNote": "已存为 AI 产物草稿待审核，请到工作台核对后再使用。",
+                "landingNote": "已存为 AI 产物草稿待审核，请到「AI 产物」核对后再使用。",
+                # 回传草稿本体，让对话里能直接摆一张可打开的产物卡（不然用户只能看到一句 toast）
+                "artifactId": str(artifact_id or ""),
+                "artifactTitle": str(draft_args["title"]),
+                "artifactStatus": "PENDING_REVIEW",
+                "content": joined,
             }
     except Exception as exc:  # noqa: BLE001 - 落地失败不应让定稿失败
         return {
@@ -414,7 +420,8 @@ def execute(tool: str, args: dict[str, Any], state: dict[str, Any]) -> dict[str,
             f"- {landing['landingNote']}",
         )
         store.add_outer_round(
-            str(items[0]["itemId"]), "system", "land", json.dumps(landing, ensure_ascii=False)
+            str(items[0]["itemId"]), "system", "land",
+            json.dumps({k: v for k, v in landing.items() if k != "content"}, ensure_ascii=False),
         )
         return {
             "submitted": bool(ok),

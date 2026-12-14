@@ -169,3 +169,30 @@ def test_generate_uses_engine_too():
     assert r["version"] >= 1
     assert all(g["content"] for g in r["generated"])
     assert all(i["done"] for i in store.outer_items(t["taskId"]))
+
+
+def test_engine_lights_running_flag_while_generating():
+    """引擎跑的时候要能被外部看到「正在工作」，跑完熄灯。"""
+    owner = "u-running"
+    t = _mk(owner, labels=("导入",))
+    seen: list[bool] = []
+
+    def fake(messages, **kwargs):
+        seen.append(bool(store.get_outer_task(t["taskId"], owner).get("engineRunning")))
+        return (GOOD, {})
+
+    with patch("app.llm.chat", side_effect=fake):
+        outer_engine.run_engine(t["taskId"], owner, {})
+    assert seen == [True]
+    assert store.get_outer_task(t["taskId"], owner)["engineRunning"] is False
+
+
+def test_engine_clears_running_flag_even_when_model_raises():
+    """模型异常也要熄灯，否则前端永远停在「正在工作」。"""
+    import pytest
+    owner = "u-running-crash"
+    t = _mk(owner, labels=("导入",))
+    with patch("app.llm.chat", side_effect=RuntimeError("boom")):
+        with pytest.raises(RuntimeError):
+            outer_engine.run_engine(t["taskId"], owner, {})
+    assert store.get_outer_task(t["taskId"], owner)["engineRunning"] is False

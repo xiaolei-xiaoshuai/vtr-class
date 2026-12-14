@@ -38,7 +38,8 @@ const outerReply = ref('')
 // 方案 A「一步一屏」：由后端状态推导当前阶段（setup/auto/confirm/done）
 const outerPhase = computed(() => {
   const e = outerEngine.value
-  if (outerRunning.value || outerEnginePolling.value) return 'auto'
+  // 引擎自己在跑（后端 engine_running）就一直停在「自动完成」，别因为轮询断了退回开始页
+  if (outerRunning.value || outerEnginePolling.value || e?.running) return 'auto'
   const reason = e?.exitReason || ''
   if (reason === 'all_done' || outerBoard.value?.status === 'completed') return 'done'
   if (reason === 'need_human') return 'ask'
@@ -477,16 +478,28 @@ async function outerSubmitFinal() {
     showToast(d.board?.status === 'completed' ? '已定稿，任务完成' : '已提交，请等待完成')
     if (d.board?.status === 'completed') {
       outerBoardOpen.value = false
-      let msg = `外循环任务《${outerBoard.value?.title || ''}》已定稿（第 ${outerBoard.value?.version || 0} 版）。`
+      const version = d.board?.version ?? outerBoard.value?.version ?? 0
+      let msg = `外循环任务《${outerBoard.value?.title || ''}》已定稿（第 ${version} 版）。`
       if (landing?.landed) {
-        const link = landing.landingType === 'EXAM_DRAFT'
-          ? '[去核对考试草稿](/exams)'
-          : '[去工作台核对](/workbench)'
-        msg += `\n${landing.landingNote} ${link}`
+        msg += `\n${landing.landingNote}`
+        if (landing.landingType === 'EXAM_DRAFT') msg += ' [去核对考试草稿](/exams)'
       } else if (landing?.landingNote) {
         msg += `\n${landing.landingNote}`
       }
-      pushMessage('assistant', msg).done = true
+      const message = pushMessage('assistant', msg)
+      // 产物卡：定稿后正文在这里能直接打开/复制，不再只留一句会消失的 toast
+      if (landing?.landed && landing.artifactId) {
+        message.cards.push({
+          type: 'artifact',
+          id: landing.artifactId,
+          title: landing.artifactTitle || outerBoard.value?.title || 'AI 产物',
+          status: landing.artifactStatus || 'PENDING_REVIEW',
+          content: landing.content || '',
+          sources: []
+        })
+      }
+      message.text += '\n[查看我的 AI 产物](/artifacts)'
+      message.done = true
     }
   } catch (error) { showToast(error?.message || '提交失败') } finally { outerBusy.value = false }
 }
@@ -500,17 +513,27 @@ async function loadOuterEngine() {
 
 async function pollOuterEngine() {
   outerEnginePolling.value = true
-  for (let i = 0; i < 240; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-    await loadOuterEngine()
-    const reason = outerEngine.value?.exitReason || ''
-    if (reason && reason !== 'active') break
-    // 运行中显示真实进度：已完成项 / 总项
-    const items = outerEngine.value?.items || []
-    const done = items.filter((it) => it.done).length
-    if (items.length) showToast(`外循环中… 已完成 ${done}/${items.length} 项（第 ${i + 1} 秒）`)
+  let lastDone = -1
+  try {
+    // 不再硬停 240 秒：读完由引擎熄灯/退出原因决定，慢模型可以一直等到跑完
+    for (let i = 0; i < 1800; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+      await loadOuterEngine()
+      const engine = outerEngine.value || {}
+      const reason = engine.exitReason || ''
+      const items = engine.items || []
+      const done = items.filter((it) => it.done).length
+      if (done !== lastDone && items.length) {
+        // 只在完成项变化时提示，避免每秒刷一条
+        showToast(`外循环中… 已完成 ${done}/${items.length} 项（第 ${engine.currentStage || 1}/${engine.totalStages || 1} 阶段）`)
+        lastDone = done
+      }
+      if (reason && reason !== 'active' && !engine.running) break
+      if (!engine.running && !reason && i > 3) break
+    }
+  } finally {
+    outerEnginePolling.value = false
   }
-  outerEnginePolling.value = false
   await loadOuterEngine()
   await loadOuterBoard()
 }

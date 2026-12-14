@@ -23,6 +23,7 @@ import AdminActivityReviewView from '@/views/AdminActivityReviewView.vue'
 import AcademicClassesView from '@/views/AcademicClassesView.vue'
 import SchoolManagementView from '@/views/SchoolManagementView.vue'
 import WorkbenchView from '@/views/WorkbenchView.vue'
+import AiArtifactsView from '@/views/AiArtifactsView.vue'
 import AgentView from '@/views/AgentView.vue'
 import ChatView from '@/views/ChatView.vue'
 
@@ -157,6 +158,17 @@ const routes = [
         meta: {
           title: '教师工作台',
           subtitle: '教师班主任工作台：班级、学生、课表、成绩、作业与 AI 备课。',
+          requiresAuth: true,
+          roles: ['TEACHER', 'ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN']
+        }
+      },
+      {
+        path: 'artifacts',
+        name: 'artifacts',
+        component: AiArtifactsView,
+        meta: {
+          title: 'AI 产物',
+          subtitle: '智能体生成的教案、试卷与通用产物草稿：查看、编辑、审核。',
           requiresAuth: true,
           roles: ['TEACHER', 'ADMIN', 'ADMINISTRATOR', 'SUPER_ADMIN']
         }

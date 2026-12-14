@@ -5458,3 +5458,34 @@ owner 追问「外循环的本质是分状态 + while 到达标 + 回填 + 触�
 - EGO 真机（空间 14，截图 `fix3-1..3-*.png`）：3 子项任务 → 运行中可见「已完成 1/3（第 2/3 阶段）」「2/3（第 3/3 阶段）」，跑完 `version=1`、`currentStage=3`、三项各属阶段 1/2/3 且全部达标；点「我提点意见」填「第 2 项换成图书馆的例子，其余保留」→ 只有第 2 项 `fb=1` 且正文出现图书馆，第 1/3 项 `fb=0` 内容未动，版本升到 2，仍停在待确认；定稿后 `completed/all_done`、弹窗关闭。
 - 仍未做：业务 profile（教案/试卷/学生任务）未注册，试卷 `questionIds → exam.create → 发布确认` 链路待接。
 
+
+### 96.12 定稿产物可见性：产物卡 / AI 产物页 / 不再截断 / 任务挂课程（2026-12-14）
+
+owner 追问「最后让他做的那个我没看到，他写在哪了？」——产物其实写了，但全站没有入口：
+后端 `GET /api/ai/teaching-agent/artifacts` 存在、前端 `agentArtifacts()` 也封装了，却没有任何页面调用；
+定稿后只弹一句 2.6 秒的 toast，聊天里的「去工作台核对」链到 `WorkbenchView`（170 行，零草稿代码）；
+落地时 `content` 还被 `joined[:6000]` 截断（实测 6941 字 → 草稿尾部半句断掉）；任务 `course_id` 为空，按课程也筛不到。
+
+**A）定稿后对话里直接摆产物卡**
+- `_land_artifact` 回传 `artifactId / artifactTitle / artifactStatus / content`，前端用已有 `artifact` 卡样式渲染（标题、待审核、正文预览、复制、编辑草稿），并在消息里留「查看我的 AI 产物」链接。
+- 写 `outer_round` 的 land 记录时剥掉 `content`，避免每轮记录塞 7k 字。
+
+**B）新增「AI 产物」页（`/artifacts`）**
+- 菜单 + 路由 + `AiArtifactsView.vue`：按状态分档（全部/待审核/已通过/已打回）、按标题搜索、打开编辑保存、通过/打回（打回可填理由）、复制正文；`?id=` 可直接深链到某份草稿。
+- `api/index.js` 补 `updateAgentArtifact`（此前只有 updater 的裸 fetch 在 AgentView 里）。
+
+**C）落地不再截断**
+- `workbench.draft` 的 `content` 改传全文（`AiDraftRequest.content` 无长度上限，列是 longtext）。
+
+**D）建任务自动挂课程**
+- `_prepare_action` 处理 `outer.task_start`：从 `courseName` 或标题里的《课程名》解析课程（全名优先、唯一近似可用），对不上不拦，照旧留空；落地时草稿带 `courseId`，能在课程维度筛到。
+
+**顺手修的真 bug：进度跑到 240 秒就"退回开始页"**
+- 前端 `pollOuterEngine` 硬停 240 次 × 1s；慢模型 4 项要 200s+，超时后 `exitReason` 仍为空 → `outerPhase` 判成 `setup`，界面显示「任务已就绪」，其实引擎还在跑。
+- 改法：后端 `outer_task.engine_running` 列（`run_engine` 开头点亮、`finally` 熄灯，异常也熄），`GET outer/engine` 回传 `running`；前端 `outerPhase` 认 `running` 就一直停在「自动完成」，轮询改为「有退出原因且已熄灯才结束」，提示只在完成项变化时刷。
+
+**验证**
+- 新增 `tests/test_outer_course_link.py` 3 例（标题课程名 / 唯一近似 / 对不上不拦）、`tests/test_outer_landing.py` +3 例（不截断、产物卡字段+课程、无课程仍落地）、`tests/test_outer_revise.py` +2 例（运行中亮灯、模型异常也熄灯）。
+- 后端 1348 passed；路由评测 225/225；前端 build 通过。
+- EGO 真机（空间「AI产物可见性验证」）：`/loop 写一份《操作系统原理》内存管理的课堂小结 --items=导入,新授,练习,小结` → 确认卡就带 `courseId: 11` → 4 阶段跑完 → 定稿后对话出现产物卡「ID 16 · 待审核」→ 点「查看我的 AI 产物」进 `/artifacts` 列表 → 打开正文 5925 字、结尾「[课程结束]」完整（未被截断）、URL 深链 `?id=16` → 点「通过」状态变已通过。第二单《数据结构》绪论小结确认 `courseId: 20`、产物 ID 17；运行中 DB `engine_running=1`、结束后 `engine_running=0 / all_done`。
+- 截图：`e2e-1..e2e-10-*.png`。
