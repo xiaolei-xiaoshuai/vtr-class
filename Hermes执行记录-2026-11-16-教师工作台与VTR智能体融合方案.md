@@ -5702,3 +5702,133 @@ owner 追问：「那个外循环，为什么写了的东西没有，没有被�
 - 清理：导出迭代版 `courseware 23/24/25/27` 与模板兜底 `courseware 20/21/22`、`ai_agent_artifact 22/23/24` 已删除，不留测试垃圾。
 
 **验证**：`1361 passed`；路由评测 `225/225`；前端 `npm run build` 通过；EGO 浏览器真机复验（工作台打开最近任务、下拉切换、落地链接可打开课程资源）。
+
+### 96.18 交接清单：最近做完的、还没做的（2026-12-14，owner 将暂停跟进）
+
+owner：「把最近做了什么、还有什么没做的，主要是没做的，写进 Hermes 执行记录。」
+下面按「能直接接手」的标准写：已完成只留结论，未完成写清现状 / 根因 / 下一步 / 涉及文件。
+
+#### 一、最近做完的（结论）
+
+1. **AI 产物真正落到业务位置**：PPT → 课程「教学课件」（`.pptx`），教案 → 课程「教案」（`.docx`）；
+   AI 产物页保留为生成记录 / 审核索引，不再是终点。
+2. **外循环定稿也走同一条落地链**：`/loop …` 逐项生成 → 校验 → 定稿 → 自动发布到课程；
+   对话里给可点的「打开教学课件 / 打开教案」。
+3. **导出质量修到能看**：思维导图 JSON 转页；按模型「第 N 页」分页；去白片、去重复封面、
+   页码顺延；代码围栏不进要点。单份 47 页 → 23 页。
+4. **外循环入口修对**：工作台默认打开最近任务（含已定稿），头部可切历史任务；定稿页写明
+   「已放到《…》→ 教案 / 教学课件」；在「AI 产物」重发后自动刷新工作台里的旧链接。
+5. **两个真实缺陷已修**：`workbench.*` 工具超时 30s → 可配 240s；`AgentState` 未声明的
+   `artifactPublish` 通道导致落地文案丢失。
+6. **验证基线**：`1361 passed`；路由评测 `225/225`；前端 build 通过；EGO 浏览器真机走查通过。
+
+#### 二、还没做的（按优先级；这是交接重点）
+
+**P0-1 外循环「每个子项都写一整份」导致内容重复**
+- 现象：`/loop 写一份《数据结构》二叉树遍历的教案 --items=导入,新授,小结`，三个子项各自生成
+  一份完整教案（各自含「一、教学目标 / 二、教学重难点 / 三、教学过程…」），拼成 docx 后
+  标题重复三轮；PPT 同理（导出侧已去重封面、顺延页码，但每项仍是完整课件）。
+- 根因：子项 prompt 仍是「写一份 X」，没有收窄成「只写 X 的这一部分」；`LoopProfile` 的
+  `carry_over` 只回填上文，不约束输出范围。
+- 下一步：按子项 label 生成「本节只写：导入（5 min）/ 新授 / 小结」的边界 prompt；
+  或定稿合并时按时段去重（保留最后一份完整结构）。
+- 文件：`agent-service/app/outer_engine.py`、`agent-service/app/loop_profile.py`。
+
+**P0-2 额度 / 限流被当成「模型未配置」**
+- 现象：Kimi 返回 429 /「used up today's text quota」→ 后端 502 原文透传 → 智能体
+  `_workbench_draft_fallback` 命中「模型」关键字 → 回复「当前环境没配置模型，已先把…存成
+  模板草稿」，并真的生成一份只有骨架的草稿（本轮产生了 3 份垃圾产物，已删）。
+- 根因：兜底只看错误里有没有「Kimi / 模型」，没区分 quota / 429 / 网络错误。
+- 下一步：错误分类（quota → 「今日额度用尽，请稍后重试 / 换模型」，不落兜底草稿；
+  网络 → 可重试提示），并给 `workbench.*` 加一次上限重试。
+- 文件：`agent-service/app/graph/main_agent.py`、`agent-service/app/tools/registry.py`。
+
+**P1-1 本地慢模型（oMLX）不适配**
+- 现象：后端临时切本地 `gemma-4-26B` 时，日志出现 `maxTokens=8` 的多次调用，单次 1–5 分钟，
+  4 子项外循环被工具 240s 超时掐断；教师看到「连接 VTR 失败：timed out」。
+- 根因：`KimiAiService` 的探测/快速模式请求（`maxTokens=8`）对本地模型不友好；工具超时是
+  单次调用上限，不是整任务预算。
+- 下一步：本地 provider 关闭快速探测、显式设置 `max_tokens`；长任务用后台队列 + 轮询
+  （外循环 action 已后台化，但 `/agent` 对话确认仍是同步等待）。
+- 文件：`virtual-teaching-room/vtr-backend/src/main/java/com/vtr/service/KimiAiService.java`、
+  `agent-service/app/tools/registry.py`、`agent-service/app/main.py`。
+
+**P1-2 旧外循环任务一直停在 `active`**
+- 现状：demo-teacher 名下 10 个 `active` 任务（最早的 12-11），都是没跑完就关掉的；
+  `recent` 已按 `updated_at` 取最新，但 `active_outer_task()` 仍可能拿到旧任务，
+  且没有「归档 / 删除任务」入口。
+- 下一步：新建任务时把同 owner 其他 `active` 置 `paused`；工作台加「历史 / 归档」列表；
+  提供清理脚本。
+- 文件：`agent-service/app/memory/store.py`（`create_outer_task`）、`agent-service/app/outer_loop.py`、
+  `virtual-teaching-room/vtr-frontend/.../AgentView.vue`。
+
+**P1-3 课程里的 PPT / DOCX 没有在线预览**
+- 现状：课程「资源详情」显示的是 AI 产物原文 Markdown，不是幻灯片 / 文档版式；教师只能
+  「下载」或「用本地软件打开」。
+- 下一步：上传/发布时转 PDF 或逐页图片（LibreOffice headless 或前端渲染），详情页嵌预览。
+- 文件：后端 `CoursewareServiceImpl`（上传/发布）、`CoursewareView.vue`。
+
+**P2-1 AI 产物「发布到班级 / 学生」没有入口**
+- 现状：AI 发布固定 `visibility=PRIVATE` + `targetAudience=TEACHER`（避免误发学生通知），
+  教师想发给班级只能先落库、再去课程里手动改可见性。
+- 下一步：在「放到课程」弹窗里加「仅自己 / 班级」选项，发布后按选择设置可见性并走通知。
+- 文件：`virtual-teaching-room/vtr-backend/.../CoursewareServiceImpl.java`（`publishAiArtifact`）、
+  `AiArtifactsView.vue`。
+
+**P2-2 教案 docx 版式仍偏「文本堆」**
+- 现状：标题 + 要点平铺；重复标题（见 P0-1）；没有目录、页码、标题级别样式；代码块内容
+  仍在正文里（只去掉了围栏符号）。
+- 下一步：套 Heading 1/2/3 样式 + 目录域；合并重复的「一、二、三」；代码块用等宽字体段落。
+- 文件：`agent-service/app/office_export.py`（`export_docx`）。
+
+**P2-3 外循环子项状态语义不统一**
+- 现状：定稿后 `outer_item.done=1`，但 `status` 仍是 `proposed`；前端靠 `done` 显示 ✅。
+  统计/日志里按 status 读会误判为未完成。
+- 下一步：定稿时把 item `status` 置 `done`（或 `locked`），board 同时以两者为准。
+- 文件：`agent-service/app/outer_loop.py`、`agent-service/app/memory/store.py`。
+
+**P3 杂项**
+- 前端 build 有 chunk > 500 kB 警告（仅提示，未拆包）。
+- 移动端 / 窄屏未走查。
+- 外循环 `BATCH`（批处理生成）模式未复测。
+- `/loop` 之外的长任务（如 4 子项）整单耗时 3–5 分钟，前端轮询上限 1800×2s 足够，但没做
+  「任务完成后系统通知」。
+
+#### 三、当前数据与环境（接手直接用）
+
+**课程 20（数据结构）里的最终产物（均 `ACTIVE`、`PRIVATE`/`TEACHER`）**
+- 教学课件：`courseware 28` — `写一份《数据结构》二叉树遍历的 PPT-20261214172016.pptx`，23 页。
+- 教案：`courseware 26` — `写一份《数据结构》二叉树遍历的教案-20261214145108.docx`，39.4 KB。
+- 用户原有产物：`courseware 13`（PPT）、`14`（教案），保留未动。
+- 更早的测试产物：`17`（备课教案）、`19`（课件大纲）仍在，可按需清理。
+- 已删除（`DELETED`）：`20/21/22`（模板兜底）、`23/24/25/27`（导出迭代版）；
+  `ai_agent_artifact 22/23/24`（兜底草稿）已删。
+- AI 产物：`25`（PPT）、`26`（教案），`PENDING_REVIEW`，等教师审核。
+
+**服务与端口**
+- 前端 3000：`npm run dev -- --host 127.0.0.1`（默认只听 IPv6）。
+- 后端 8080：必须带 `config/ai.env` 启动（`KIMI_API_KEY` / `KIMI_BASE_URL` / `KIMI_MODEL`），
+  否则 `workbench.*` 报「AI 服务尚未配置」。当前进程 13:57 启动，用的是真实 Kimi。
+- agent-service 8100：`.venv/bin/python -m uvicorn app.main:app --port 8100`；
+  本地模型用 `AGENT_MODEL_API_BASE=http://127.0.0.1:8199/v1`。
+- oMLX 8199（仅本地模型时用）。
+- MySQL：`vtr_db`，root/`213214`；关键表 `courseware`、`ai_agent_artifact`；
+  外循环数据在 `agent-service/data/agent.db`（SQLite：`outer_task` / `outer_item` / `outer_round`）。
+
+**账号**
+- 教师：`demo-teacher@vtr.com / Padmin#2026Vtr`（id 52，课程 11/20 owner）。
+- 管理员：`teaching-admin@vtr.com / Padmin#2026Vtr`（id 58）。
+
+**已知环境风险**
+- Kimi 账号 2026-12-14 触发过每日额度上限（「每 5 分钟 1 次」），复测前先确认额度；
+  额度恢复前可临时切本地 oMLX，但受 P1-1 限制。
+- EGO 浏览器走查空间已结束（截图在 `$TMPDIR/opencode/e2e-12..16`、`chk-1..6`、
+  `ego-1..15`），浏览器控制权已交还。
+
+#### 四、接手第一步建议
+
+1. 先读本节 P0-1 / P0-2，这两项直接影响教师看到的产物质量与错误提示。
+2. 复跑一条最小链路：教师登录 → `/loop 写一份《数据结构》二叉树遍历的教案 --items=导入,新授,小结`
+   → 定稿 → 检查 docx 是否还重复三轮标题（P0-1 的判定标准）。
+3. 再跑一条对话链路：额度正常时「帮我写《数据结构》的教案」，确认回复带落地链接、课程里能打开。
+4. 清理演示数据前先确认 `13/14` 是用户原产物，不要误删。
