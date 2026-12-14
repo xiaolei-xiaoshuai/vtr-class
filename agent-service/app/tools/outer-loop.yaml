@@ -121,21 +121,21 @@ tools:
     response_hint: 返回新考试 id；只有题目型锁定项（带 questionId）会被组卷，纯文本项会跳过并在回复里说明
 
   - name: outer.task_generate
-    description: 模式 A - 按全局策略一次性生成所有子项内容（大模型按目标/策略自己思考，不逐项问）
+    description: 生成所有子项内容——走外循环引擎（逐项生成、自动校验、不达标自动改），不是一次性直出
     risk: R1
     method: POST
     path: /local/outer/task/generate
     body: [taskId, strategy]
-    response_hint: 返回 version 与每项生成结果；生成后给人看，收意见用 outer.task_revise
+    response_hint: 返回 version、exit_reason 与每项结果；生成后给人看，收意见用 outer.task_revise
 
   - name: outer.task_revise
-    description: 模式 A - 按用户意见整体重做或局部修改（意见+当前结果+策略交给大模型自己思考）
+    description: 按用户意见修改后重跑外循环（重置目标项为未达标 + 意见注入提示词 + 重新迭代到达标）
     risk: R1
     method: POST
     path: /local/outer/task/revise
     body: [taskId, feedback, seq]
     required: [feedback]
-    response_hint: feedback 是用户的意见（可指定「第 N 项」局部改）；返回新 version 与结果
+    response_hint: feedback 是用户意见；seq（从 0 起）只改指定子项，不传则改全部；返回新 version 与 exit_reason
 
   - name: outer.task_review
     description: 模式 A - 生成给人看的完整快照（全卷 / PPT 全貌），供用户看完提意见

@@ -46,6 +46,15 @@ _KNOWN_CHECKS = {
 # 内循环中断标记：模型输出里出现这行 → 引擎停下来问人
 NEED_HUMAN_RE = re.compile(r"^\s*NEED_HUMAN\s*[:：]\s*(.+?)\s*$", re.M)
 
+# 任务类型的人话名称（写进提示词的「任务环境」，避免模型看到内部 code）
+KIND_LABELS = {
+    "LESSON_PLAN": "教案",
+    "EXAM_PAPER": "试卷",
+    "PPT": "课件",
+    "HOMEWORK": "作业",
+    "GENERIC": "通用产物",
+}
+
 
 class LoopProfile:
     """默认 / 通用 profile。业务可继承覆盖任一注入点。"""
@@ -61,32 +70,60 @@ class LoopProfile:
     def stages(self, task: dict[str, Any]) -> list[int]:
         return sorted({int(i.get("stage") or 1) for i in store.outer_items(str(task["taskId"]))})
 
-    # ③ carry_over：前面所有 stage 状态 + 用户反馈 → 注入下一 stage 提示词
+    # ②b stage 名称：默认取该阶段子项的标签（一个阶段一个产物时，阶段名就是产物名）
+    def stage_name(self, task: dict[str, Any], stage: int) -> str:
+        labels = [
+            str(i.get("label") or "") for i in store.outer_items(str(task["taskId"]))
+            if int(i.get("stage") or 1) == int(stage)
+        ]
+        return "、".join(x for x in labels if x)[:40]
+
+    # ③a 环境：任务所处的现实条件（类型/课程/策略/进度）。
+    # 业务 profile 可覆盖它，返回业务实体快照（题库候选 / 已选 id / 发布状态等）。
+    def environment(self, task: dict[str, Any]) -> str:
+        kind = str(task.get("kind") or "")
+        parts = [f"任务类型：{KIND_LABELS.get(kind, kind or '通用')}"]
+        if task.get("courseId"):
+            parts.append(f"课程ID：{task['courseId']}")
+        strategy = str(task.get("strategy") or "").strip()
+        if strategy:
+            parts.append(f"全局策略：{strategy[:200]}")
+        items = store.outer_items(str(task["taskId"]))
+        if items:
+            done = sum(1 for i in items if i.get("done"))
+            parts.append(f"进度：{done}/{len(items)} 项已完成")
+        return "【任务环境】" + "；".join(parts)
+
+    # ③b carry_over：任务环境 + 前面所有 stage 状态 + 上一阶段产出 + 用户反馈 → 注入下一阶段提示词
     def carry_over(self, task: dict[str, Any], stage: int) -> str:
         cur = int(task.get("currentStage") or 1)
-        if cur <= 1 and stage <= 1 and not task.get("latestUserReply"):
-            return ""
-        lines = ["【阶段上下文（系统提示词回填）】", f"当前阶段：{cur}"]
         items = store.outer_items(str(task["taskId"]))
         done_by_stage: dict[int, list[dict[str, Any]]] = {}
         for it in items:
             if it.get("done"):
                 done_by_stage.setdefault(int(it.get("stage") or 1), []).append(it)
+        reply = str(task.get("latestUserReply") or "").strip()
+        env = self.environment(task)
+
+        lines = ["【阶段上下文（系统提示词回填）】", f"当前阶段：{cur}"]
+        if env:
+            lines.append(env)
         # 所有已完成阶段的状态（不只上一阶段）
         if done_by_stage:
             lines.append("已完成阶段状态：" + ", ".join(
-                f"阶段{s}({len(v)}项达标)" for s, v in sorted(done_by_stage.items())))
+                f"阶段{s}「{self.stage_name(task, s)}」({len(v)}项达标)"
+                for s, v in sorted(done_by_stage.items())))
         prev = stage - 1
         if prev >= 1 and prev in done_by_stage:
-            lines.append(f"\n上一阶段（第 {prev} 阶段）产出摘要：")
+            name = self.stage_name(task, prev)
+            lines.append(f"\n上一阶段（第 {prev} 阶段「{name}」）产出摘要：")
             for it in done_by_stage[prev][-6:]:
                 snippet = re.sub(r"\s+", " ", str(it.get("generated") or ""))[:220]
                 lines.append(f"  - {it.get('label')}: {snippet}")
         # 用户反馈注入（有则注入，无则空）——小雷版 _reply_block 的做法
-        reply = str(task.get("latestUserReply") or "").strip()
         if reply:
             lines.append("\n【用户最新回复】" + reply[:4000])
-            lines.append("（这是用户对你上一轮所提问题的答复——直接按回复结论行动，不要重复追问。）")
+            lines.append("（这是用户对你上一轮所提问题／所提意见的答复——直接按回复结论行动，不要重复追问。）")
         return "\n".join(lines) + "\n\n"
 
     # ④ 内循环中断检测：模型说 NEED_HUMAN → 返回问题文本，引擎停人

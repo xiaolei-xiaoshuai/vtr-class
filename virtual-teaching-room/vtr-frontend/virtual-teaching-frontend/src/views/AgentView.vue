@@ -441,40 +441,23 @@ async function loadOuterBoard() {
   } catch (error) { /* 静默 */ }
   await loadOuterEngine()
 }
-async function pollOuterBoard(baseVersion) {
-  for (let i = 0; i < 180; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-    await loadOuterBoard()
-    // 后端在「全部子项生成完成」后才升版本，所以版本增长即代表产物已就绪
-    if ((outerBoard.value?.version || 0) > (baseVersion || 0)) return true
-  }
-  return false
-}
-async function outerGenerate() {
-  if (!outerBoard.value?.taskId || outerBusy.value) return
-  outerBusy.value = true
-  const base = outerBoard.value.version || 0
-  try {
-    await apiPost('/agent-api/api/agent/outer/action', {
-      taskId: outerBoard.value.taskId, action: 'generate', strategy: outerBoard.value.strategy || ''
-    })
-    showToast('已提交生成，本地模型处理中…')
-    const done = await pollOuterBoard(base)
-    showToast(done ? '已生成，请查看结果并提意见' : '模型较慢，请稍后刷新查看')
-  } catch (error) { showToast(error?.message || '生成失败') } finally { outerBusy.value = false }
-}
 async function outerSubmitFeedback() {
   if (!outerBoard.value?.taskId || !outerFeedback.value.trim() || outerBusy.value) return
   outerBusy.value = true
-  const base = outerBoard.value.version || 0
   try {
     await apiPost('/agent-api/api/agent/outer/action', {
       taskId: outerBoard.value.taskId, action: 'revise', feedback: outerFeedback.value.trim()
     })
     outerFeedback.value = ''
-    showToast('已提交修改，本地模型处理中…')
-    const done = await pollOuterBoard(base)
-    showToast(done ? '已按意见修改，请再看结果' : '模型较慢，请稍后刷新查看')
+    showToast('已收到意见，正在按意见逐项改到达标…')
+    await pollOuterEngine()
+    const reason = outerEngine.value?.exitReason || ''
+    showToast(
+      reason === 'need_human' ? '系统又有一个问题需要你定'
+        : reason === 'waiting_for_user' || reason === 'all_done' ? '已按意见改完，请再看结果'
+        : reason === 'max_rounds_reached' ? '改到迭代上限仍未完全达标，已停下交给你'
+        : '本轮已结束，请查看结果'
+    )
   } catch (error) { showToast(error?.message || '修改失败') } finally { outerBusy.value = false }
 }
 async function outerSubmitFeedbackFromDetail() {
@@ -566,25 +549,14 @@ async function outerRunEngine() {
     await pollOuterEngine()
     const reason = outerEngine.value?.exitReason || ''
     showToast(
-      reason === 'waiting_for_user' ? '产物达标，请核对后点「提交」落地'
+      reason === 'waiting_for_user' ? '产物达标，请核对后点「定稿」'
         : reason === 'stuck' ? '有子项卡住，已停下交给你处理'
+        : reason === 'need_human' ? '系统有个问题需要你定'
         : reason === 'max_rounds_reached' ? '已达迭代上限，已停下交给你'
         : reason === 'wall_cap_reached' ? '已达时间上限，已停下'
-        : '本轮已结束，可再次点「自动推进」继续（写操作仍会停你确认）'
+        : '本轮已结束，可再点「开始自动完成」继续'
     )
   } catch (error) { showToast(error?.message || '引擎启动失败') } finally { outerRunning.value = false }
-}
-
-async function outerToggleAuto() {
-  if (!outerBoard.value?.taskId) return
-  const next = !outerEngine.value?.autoTick
-  try {
-    await apiPost('/agent-api/api/agent/outer/action', {
-      taskId: outerBoard.value.taskId, action: 'config', autoTick: next
-    })
-    await loadOuterEngine()
-    showToast(next ? '已开启自动触发（默认只跑一轮，写操作仍停你确认）' : '已关闭自动触发')
-  } catch (error) { showToast(error?.message || '配置失败') }
 }
 
 async function apiGet(path) {
@@ -1840,7 +1812,7 @@ onMounted(async () => {
           <template v-else-if="outerPhase === 'auto'">
             <div class="ob-icon"><span class="ob-spin"></span></div>
             <h2>系统正在工作</h2>
-            <p>正在自动逐项生成与校验，你不用做任何事。已完成 {{ (outerEngine?.items || []).filter(i => i.done).length }}/{{ (outerEngine?.items || []).length }} 项，跑完会通知你。</p>
+            <p>正在自动逐项生成与校验，你不用做任何事。已完成 {{ (outerEngine?.items || []).filter(i => i.done).length }}/{{ (outerEngine?.items || []).length }} 项（第 {{ outerEngine?.currentStage || 1 }}/{{ outerEngine?.totalStages || 1 }} 阶段），跑完会通知你。</p>
             <div class="ob-actions"><el-button disabled>运行中，请稍候…</el-button></div>
           </template>
           <template v-else-if="outerPhase === 'ask'">
@@ -1886,7 +1858,7 @@ onMounted(async () => {
                    :class="{ locked: item.status === 'locked', done: item.done }">
                 <span class="outer-item-seq">{{ item.done ? '✅' : (item.status === 'locked' ? '🔒' : '▶') }}</span>
                 <span class="outer-item-label">{{ item.label }}</span>
-                <span class="outer-item-stage">S{{ item.stage || 1 }}</span>
+                <span class="outer-item-stage">阶段{{ item.stage || 1 }}</span>
                 <span class="outer-item-ver">{{ item.done ? '达标' : `迭代 ${item.roundNo || 0}/${outerEngine?.maxRounds || outerBoard.maxRounds || 5}` }}</span>
               </div>
             </div>

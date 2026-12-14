@@ -2470,8 +2470,14 @@ def create_outer_task(
     strategy: str = "",
     max_rounds: int = 5,
     auto_tick: bool = False,
+    item_stages: list[int] | None = None,
 ) -> dict[str, Any]:
-    """建一个外循环任务 + 它的有序子项。labels 为空时建一个默认项。"""
+    """建一个外循环任务 + 它的有序子项。
+
+    stage 语义（2026-12-13 修）：**默认每个子项自成阶段**（stage = seq+1），
+    这样一个任务的「阶段」就是它真实的推进状态，每个阶段有自己的产物与验收条件；
+    需要把多个子项归到同一阶段时，用 item_stages 显式指定（1 起）。
+    """
     task_id = "ot_" + uuid.uuid4().hex[:16]
     labels = [str(x).strip() for x in (item_labels or []) if str(x).strip()]
     if not labels:
@@ -2502,10 +2508,15 @@ def create_outer_task(
             ),
         )
         for seq, label in enumerate(labels):
+            stage = (
+                int(item_stages[seq])
+                if item_stages and seq < len(item_stages) and int(item_stages[seq]) >= 1
+                else seq + 1
+            )
             conn.execute(
-                "INSERT INTO outer_item(item_id, task_id, seq, label, status)"
-                " VALUES (?,?,?,?,?)",
-                ("oi_" + uuid.uuid4().hex[:16], task_id, seq, label[:200], "pending"),
+                "INSERT INTO outer_item(item_id, task_id, seq, label, status, stage)"
+                " VALUES (?,?,?,?,?,?)",
+                ("oi_" + uuid.uuid4().hex[:16], task_id, seq, label[:200], "pending", stage),
             )
         conn.execute(
             "INSERT INTO outer_round(round_id, item_id, round_no, actor, action, payload, created_at)"
@@ -2630,6 +2641,7 @@ def set_outer_task_engine(
 def set_outer_item_engine(
     item_id: str, *, stage: int | None = None, acceptance: list[str] | None = None,
     done: bool | None = None, round_no: int | None = None, instruction: str | None = None,
+    add_feedback: int = 0,
 ) -> dict[str, Any] | None:
     """真正的外循环：更新子项级引擎字段（完成度/阶段/迭代轮次/验收条件/提示词）。"""
     sets, params = [], []
@@ -2643,6 +2655,9 @@ def set_outer_item_engine(
         sets.append("round_no=?"); params.append(max(0, int(round_no)))
     if instruction is not None:
         sets.append("instruction=?"); params.append(str(instruction)[:4000])
+    if add_feedback:
+        sets.append("feedback_count=COALESCE(feedback_count,0)+?")
+        params.append(max(1, int(add_feedback)))
     if not sets:
         return get_outer_item(item_id)
     with _lock, _conn() as conn:
@@ -2831,6 +2846,15 @@ def get_outer_item(item_id: str) -> dict[str, Any] | None:
         "roundNo": int(r["round_no"]) if "round_no" in r.keys() else 0,
         "instruction": r["instruction"] if "instruction" in r.keys() else "",
     }
+
+
+def set_outer_task_strategy(task_id: str, strategy: str) -> None:
+    """更新任务级全局策略（用户说「难度 6:4」这类全局约束时）。"""
+    with _lock, _conn() as conn:
+        conn.execute(
+            "UPDATE outer_task SET strategy=?, updated_at=? WHERE task_id=?",
+            (str(strategy)[:1000], time.time(), task_id),
+        )
 
 
 def bump_outer_version(task_id: str, owner_id: str) -> int:

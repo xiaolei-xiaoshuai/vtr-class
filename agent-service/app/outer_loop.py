@@ -181,13 +181,46 @@ def _parse_validation(raw: Any) -> dict[str, Any]:
         return {}
 
 
-def _batch_task(tool: str, task: dict[str, Any], args: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
-    """模式 A：一次性生成 / 按意见改 / 给人看的快照。
+def _review_task(task: dict[str, Any]) -> dict[str, Any]:
+    """给人看的工作台快照（只读）：子项内容 / 校验 / 阶段 / 迭代。"""
+    task_id = str(task["taskId"])
+    items = store.outer_items(task_id)
+    if not items:
+        raise ToolError("这个任务还没有子项。", code=400)
+    return {
+        **_task_summary(task),
+        "taskId": task_id,
+        "title": task["title"],
+        "mode": str(task.get("mode") or "STEP"),
+        "version": int(task.get("currentVersion") or 0),
+        "items": [
+            {
+                "seq": i["seq"],
+                "label": i["label"],
+                "content": i.get("generated") or i.get("picked") or "（还没生成）",
+                "status": i["status"],
+                "feedbackCount": int(i.get("feedbackCount") or 0),
+                "validation": _parse_validation(i.get("validation")),
+                "stage": int(i.get("stage") or 1),
+                "done": bool(i.get("done")),
+                "roundNo": int(i.get("roundNo") or 0),
+                "acceptance": i.get("acceptance") or [],
+            }
+            for i in items
+        ],
+    }
 
-    用户给的是全局策略或意见，不是每一步指令；系统把「目标 + 策略/意见 + 当前结果」
-    交给大模型自己思考，生成/修改所有子项，再给人看。人始终在回路里。
+
+def _engine_task(tool: str, task: dict[str, Any], args: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
+    """生成 / 按意见改 → 统一走外循环引擎（for + while + 校验 + 回填）。
+
+    以前这里是一次性直出：一次 LLM 调用、不重试、不校验到达标、意见套到全部子项，
+    且改完不清 done（引擎再跑会直接跳过）。现在只做三件事：
+      1) 把目标子项重置为「未达标 + 轮次归零」；
+      2) 把意见写进 instruction 和 latest_user_reply（由 carry_over 注入）；
+      3) 交给引擎迭代，直到达标 / 触顶 / 需要人。
     """
-    from app import llm
+    from app import outer_engine
 
     owner = _owner(state)
     task_id = str(task["taskId"])
@@ -195,113 +228,57 @@ def _batch_task(tool: str, task: dict[str, Any], args: dict[str, Any], state: di
     if not items:
         raise ToolError("这个任务还没有子项。", code=400)
 
-    if tool == "outer.task_review":
-        return {
-            **_task_summary(task),
-            "taskId": task_id,
-            "title": task["title"],
-            "mode": str(task.get("mode") or "STEP"),
-            "version": int(task.get("currentVersion") or 0),
-            "items": [
-                {
-                    "seq": i["seq"],
-                    "label": i["label"],
-                    "content": i.get("generated") or i.get("picked") or "（还没生成）",
-                    "status": i["status"],
-                    "feedbackCount": int(i.get("feedbackCount") or 0),
-                    "validation": _parse_validation(i.get("validation")),
-                    "stage": int(i.get("stage") or 1),
-                    "done": bool(i.get("done")),
-                    "roundNo": int(i.get("roundNo") or 0),
-                    "acceptance": i.get("acceptance") or [],
-                }
-                for i in items
-            ],
-        }
-
     strategy = str(args.get("strategy") or task.get("strategy") or "").strip()
-    if strategy:
-        with store._lock, store._conn() as conn:
-            conn.execute(
-                "UPDATE outer_task SET strategy=?, updated_at=? WHERE task_id=?",
-                (strategy[:1000], __import__("time").time(), task_id),
-            )
+    if strategy and strategy != str(task.get("strategy") or ""):
+        store.set_outer_task_strategy(task_id, strategy)
+
     feedback = str(args.get("feedback") or "").strip() if tool == "outer.task_revise" else ""
     if tool == "outer.task_revise" and not feedback:
         raise ToolError("请告诉我要怎么改（例如「第 3 题换简单点，其余保留」）。", code=400)
 
     seq_filter = args.get("seq")
+    if seq_filter is None and feedback:
+        # 意见里点名了「第 N 题 / 第 N 项」→ 只改那一项，别把满意的项一起重写
+        m = re.search(r"第\s*(\d+)\s*(?:题|项)", feedback)
+        if m:
+            seq_filter = int(m.group(1)) - 1
     targets = items
     if seq_filter is not None and str(seq_filter).isdigit():
         idx = int(seq_filter)
         if 0 <= idx < len(items):
             targets = [items[idx]]
 
-    results: list[dict[str, Any]] = []
-    generated_texts: list[tuple[dict[str, Any], str]] = []
     for item in targets:
-        existing = str(item.get("generated") or item.get("picked") or "")
-        if tool == "outer.task_generate":
-            instruction = (
-                f"任务目标：{task['title']}\n全局策略：{strategy or '按目标合理安排'}\n"
-                f"当前子项：{item['label']}\n"
-                "请只针对这一项给出完整、自包含的内容（不要复述任务，不要说「无法访问」），"
-                "内容要能直接使用。"
-            )
-        else:
-            instruction = (
-                f"任务目标：{task['title']}\n全局策略：{strategy or ''}\n"
-                f"当前子项：{item['label']}\n当前产物（这是唯一要修改的对象）：\n{existing or '（空）'}\n\n"
-                f"用户意见：{feedback}\n"
-                "请按用户意见修改这份产物：满意的保留，只改被指出的问题。"
-            )
-        # 产物内容 = 只给成品本身；过程说明/修改记录放进 process_note，不污染产物
-        system_prompt = (
-            "你是 VTR 教学平台的产物生成助手。\n"
-            "【硬性输出格式】只输出修改后的产物正文：教案就是教案正文，试卷就是题目，PPT 就是逐页内容。\n"
-            "禁止输出：任务执行记录、当前状态、修改说明、我要改什么、「已更新」「根据用户意见」等任何过程性文字。"
-            "这些文字不属于产物，不要写在回答里。\n"
-            "结果自包含、可直接使用；不编造不存在的课程/数据。"
+        store.set_outer_item_engine(
+            item["itemId"], done=False, round_no=0,
+            instruction=feedback,
+            add_feedback=1 if tool == "outer.task_revise" else 0,
         )
-        try:
-            text, _ = llm.chat(
-                [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": instruction},
-                ],
-                max_tokens=900,
-                model_name=str(state.get("bot_model") or ""),
-            )
-        except llm.ModelUnavailable as exc:
-            raise ToolError(f"生成失败（模型不可用）：{exc}", code=503, retryable=True) from exc
-        generated_texts.append((item, text))
-        results.append({"seq": item["seq"], "label": item["label"], "content": text})
-        store.add_outer_round(
-            str(item["itemId"]), "system",
-            "generate" if tool == "outer.task_generate" else "revise",
-            (f"反馈：{feedback[:300]}\n" if feedback else "") + text[:500],
-        )
+        if feedback:
+            store.add_outer_round(item["itemId"], "user", "revise", feedback[:500])
 
-    # 全部子项生成成功后再升版本并写入：避免「第 N 版」已显示但产物还空着
-    version = store.bump_outer_version(task_id, owner)
-    from app import outer_validate
-    strategy_for_check = str(task.get("strategy") or "")
-    for item, text in generated_texts:
-        validation = outer_validate.validate_artifact(text, str(task.get("kind") or ""), strategy_for_check)
-        store.set_outer_generated(
-            str(item["itemId"]), text, version=version, snapshot=text,
-            feedback_count=(int(item.get("feedbackCount") or 0) + 1) if tool == "outer.task_revise" else None,
-            validation=json.dumps(validation, ensure_ascii=False),
-        )
+    # 意见/环境注入口：清掉上一轮的中断状态，让引擎从头接着跑
+    store.set_outer_task_engine(
+        task_id, owner, latest_user_reply=feedback, pending_question="",
+        exit_reason="", status="active",
+    )
 
+    result = outer_engine.run_engine(task_id, owner, state)
     updated = store.get_outer_task(task_id, owner) or task
+    fresh = {str(i["itemId"]): i for i in store.outer_items(task_id)}
     return {
         "taskId": task_id,
-        "version": version,
-        "mode": str(updated.get("mode") or "STEP"),
-        "generated": results,
-        "hint": "内容已生成，请用 outer.task_review 看全貌后提意见（outer.task_revise）。",
+        "version": int(updated.get("currentVersion") or 0),
+        "revised": tool == "outer.task_revise",
+        "generated": [
+            {
+                "seq": i["seq"], "label": i["label"],
+                "content": (fresh.get(str(i["itemId"])) or {}).get("generated") or "",
+            }
+            for i in targets
+        ],
         **_task_summary(updated),
+        **result,
     }
 
 
@@ -409,13 +386,15 @@ def execute(tool: str, args: dict[str, Any], state: dict[str, Any]) -> dict[str,
         if not reply:
             raise ToolError("请告诉模型你对它那个问题的回答。", code=400)
         res = outer_engine.reply_to_human(str(t["taskId"]), _owner(state), reply)
-        # 回答后自动续跑一轮（把回复注入提示词）
-        result = outer_engine.run_engine(
-            str(t["taskId"]), _owner(state), state, max_iterations=1)
+        # 回答后带着回复继续跑到收敛（遇到下一次问人 / 达标 / 触顶再停）
+        result = outer_engine.run_engine(str(t["taskId"]), _owner(state), state)
         return {"replied": True, **res, "after": result}
 
-    if tool in ("outer.task_generate", "outer.task_revise", "outer.task_review"):
-        return _batch_task(tool, _task(state, args), args, state)
+    if tool == "outer.task_review":
+        return _review_task(_task(state, args))
+
+    if tool in ("outer.task_generate", "outer.task_revise"):
+        return _engine_task(tool, _task(state, args), args, state)
 
     if tool == "outer.task_submit":
         t = _task(state, args)

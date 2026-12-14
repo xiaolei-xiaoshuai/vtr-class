@@ -85,6 +85,7 @@ def run_engine(
     stage_backfills: list[dict[str, Any]] = []
     exit_reason = ""
     needs_land = False
+    generated_any = False
 
     while not exit_reason:
         if wall_start is not None and (time.monotonic() - wall_start) > wall_cap_s:
@@ -162,6 +163,7 @@ def run_engine(
                     item["itemId"], text, version=int(task.get("currentVersion") or 0),
                     snapshot=text, validation=json.dumps(validation, ensure_ascii=False),
                 )
+                generated_any = True
                 store.set_outer_item_engine(item["itemId"], round_no=int(item.get("roundNo") or 0) + 1)
                 store.add_outer_round(
                     item["itemId"], "system", "engine_generate",
@@ -204,6 +206,10 @@ def run_engine(
                 store.set_outer_task_engine(task_id, owner, exit_reason="stuck")
                 exit_reason = "stuck"
             break
+
+    # 本轮生成过内容 → 升一个版本（前端靠版本变化判断「产物已就绪」，不再永远第 0 版）
+    if generated_any:
+        store.bump_outer_version(task_id, owner)
 
     final = store.get_outer_task(task_id, owner) or task
     final_items = store.outer_items(task_id)
