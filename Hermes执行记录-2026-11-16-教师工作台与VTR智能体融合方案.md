@@ -5540,4 +5540,12 @@ owner 追问：「它生成了这个报告，它没有告诉我报告放在哪�
   - 管理员把教案归档到《操作系统原理》（course 11）→ `courseware id=12`，`resourceType=lesson-plan`，课程级「教案」页能查到。
   - 老产物直接修好：artifact 12《二叉树的演讲PPT》→ 课程 20 教学课件（id=13）；artifact 14《写一份《二叉树》的三段式课堂小结》→ 课程 20 教案（id=14）。两份都能在对应位置打开。
   - 测试产生的两条重复课件（id=10/11）已由教师账号删除（`status=DELETED`）。
-- 说明：浏览器当时由用户接管，本轮 UI 点击走查未做；接口 / 数据 / 构建已验证，用户回「继续」后可补 EGO 截图。
+- EGO 真机 UI 走查（教师 demo-teacher 登录，空间「AI产物可见性验证」）：
+  - 「AI 产物」页：9 条产物，PPT / 教案类条目（ID 12 PPT、ID 13/14 教案、ID 9 模板）自动出现「放到课程」按钮，小结类通用产物不显示；
+  - 点 ID 12「放到课程」→ 弹窗选《数据结构》→「开始归档」→ 显示「已放到《数据结构》→ 教学课件 / 文件名 二叉树的演讲PPT-20261214124114.pptx」；
+  - 「打开看看」跳到 `/courseware/teaching-courseware?courseId=20&chapter=34&sectionId=2&resourceId=16`，列表出现该 `.pptx`，详情抽屉显示完整正文；
+  - 课程页侧栏「教案」→ 看到 AI 生成的 `写一份《二叉树》的三段式课堂小结-20261214120953.docx`，「打开」抽屉能读全文，可见性「仅自己可见」；
+  - 上传文件真身校验：`.pptx` 41 页、zip 结构正常；`.docx` 含 `word/document.xml`、可解析；
+  - 走查产生的重复课件 id=16 已由教师账号删除（`status=DELETED`），保留 id=13（PPT）/ id=14（教案）作为用户那两份老产物的正式落位。
+  - 截图：`e2e-12-artifacts-teacher.png`、`e2e-13-publish-dialog.png`、`e2e-14-course-courseware.png`、`e2e-15-course-lesson-plan.png`、`e2e-16-lesson-plan-drawer.png`。
+  - 浏览器已交还用户，并还原为管理员（teaching-admin）登录态。
