@@ -5673,3 +5673,32 @@ owner 追问：「那个外循环，为什么写了的东西没有，没有被�
 **测试**：新增 `test_recent_prefers_latest_completed_over_older_active`、
 `test_review_board_carries_landing_info`、`test_republish_refreshes_landing_link`；
 `1361 passed`；路由评测 `225/225`；`npm run build` 通过。
+
+### 96.17 最近改动索引（2026-12-14，提交级）
+
+把这一轮（EGO 真机走查 → 导出观感 → 外循环入口）的改动按提交收口，便于回溯：
+
+| 提交 | 主题 | 改动文件 | 对应章节 |
+| --- | --- | --- | --- |
+| `6acb2d1` | PPT 导出按模型分页出片：去白片 / 去重复封面 / 页码顺延 | `agent-service/app/office_export.py`、`agent-service/tests/test_publish.py`、本记录 §96.15 | §96.15 |
+| `cb0f165` | 外循环工作台打开最近任务（含已定稿），定稿页说明落地位置并刷新旧链接 | `agent-service/app/main.py`、`agent-service/app/memory/store.py`、`agent-service/app/outer_loop.py`、`agent-service/tests/test_outer_loop.py`、`vtr-frontend/src/views/AgentView.vue`、本记录 §96.16 | §96.16 |
+
+**导出侧（`6acb2d1`）**
+- `normalize_content()`：思维导图 JSON → 标题 / 章节 / 要点，PPT 不再是一屏裸 JSON。
+- 页码标题识别 `第 N 页 / Page N / Slide N`：按模型分页出片，不再 6 条/420 字硬切。
+- 空标签小节（`【导入】`）不出白片；代码围栏行不进要点；重复封面只留一张。
+- 多子项拼一份 PPT 时页码按实际出片顺序顺延（第 1…17 页），47 页降到 23 页。
+
+**外循环入口（`cb0f165`）**
+- `store.recent_outer_task()`：最近动过的任务（含 `completed`），不再被旧 `active` 空任务抢占。
+- `/api/agent/outer/recent` 同时返回 `recent`（最近 8 个任务），工作台头部可切换查看。
+- `_review_task` 回传 `landing`，定稿页显示「已放到《课程》→ 教案 / 教学课件（文件名）」+ 打开链接。
+- `store.update_outer_landing()`：在「AI 产物」页重发同一产物后，工作台链接刷新到新文件，不再指向已删版本。
+
+**当前最终产物（课程 20 数据结构，均为 `ACTIVE`）**
+- 教学课件：`courseware 28`，`写一份《数据结构》二叉树遍历的 PPT-20261214172016.pptx`，23 页。
+- 教案：`courseware 26`，`写一份《数据结构》二叉树遍历的教案-20261214145108.docx`，39.4 KB。
+- AI 产物：`id=25`（PPT）、`id=26`（教案），均 `PENDING_REVIEW` 待教师审核。
+- 清理：导出迭代版 `courseware 23/24/25/27` 与模板兜底 `courseware 20/21/22`、`ai_agent_artifact 22/23/24` 已删除，不留测试垃圾。
+
+**验证**：`1361 passed`；路由评测 `225/225`；前端 `npm run build` 通过；EGO 浏览器真机复验（工作台打开最近任务、下拉切换、落地链接可打开课程资源）。
