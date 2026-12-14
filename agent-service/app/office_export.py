@@ -31,6 +31,8 @@ _BULLET = re.compile(r"^\s*[-*+•]\s+(.+?)\s*$")
 _ORDERED = re.compile(r"^\s*(\d+)[.、)）]\s+(.+?)\s*$")
 _BRACKET = re.compile(r"^【(.+?)】\s*$")
 _RULE = re.compile(r"^\s*([-*_])\1{2,}\s*$")
+# 模型自带的「第 N 页 / Page N / Slide N」分页标题
+_PAGE_TITLE = re.compile(r"^\s*(第\s*\d+\s*页|page\s*\d+|slide\s*\d+)", re.IGNORECASE)
 
 
 def _clean(text: str) -> str:
@@ -124,6 +126,9 @@ def _sections(markdown: str) -> list[tuple[str, list[tuple[str, str]]]]:
             continue
         if _RULE.match(stripped):
             continue
+        # 代码围栏本身不是内容（```），留着会变成一条只有三个反引号的要点
+        if stripped.startswith("```"):
+            continue
 
         bracket = _BRACKET.match(stripped)
         if bracket:
@@ -215,9 +220,30 @@ def export_pptx(title: str, content: str, course_name: str = "", subtitle: str =
     if len(sections) == 1 and not sections[0][0] and not sections[0][1]:
         sections = [(title, [("para", content[:800])])]
 
+    seen_page_titles: set[str] = set()
+    page_no = 0
     for section_title, blocks in sections:
-        for page_index, page in enumerate(_chunks(blocks)):
-            slide_title = section_title or title or "AI 生成课件"
+        # 空小节不出页（模型常写「【导入】」这种纯标签行，单独成页就是一张空白片）
+        if not blocks and len(sections) > 1:
+            continue
+        # 模型自己已经按「第 N 页：标题」写好一页内容时，就按它的分页来，
+        # 不要再按 6 条/页切碎（否则会出现只剩「A. A」这种碎片页）。
+        per_page = bool(_PAGE_TITLE.match(section_title or ""))
+        if per_page:
+            key = (section_title or "").strip()
+            if key in seen_page_titles:
+                continue
+            seen_page_titles.add(key)
+            # 外循环每个子项各自从「第 1 页」编号，拼成一份 PPT 会重复编号；
+            # 这里按实际出片顺序重排，页面上的页码才是连贯的。
+            page_no += 1
+        for page_index, page in enumerate(
+            _chunks(blocks, max_items=10 if per_page else 6, max_chars=800 if per_page else 420)
+        ):
+            if per_page and page_no:
+                slide_title = _PAGE_TITLE.sub(f"第 {page_no} 页", (section_title or "").strip(), count=1)
+            else:
+                slide_title = section_title or title or "AI 生成课件"
             if page_index:
                 slide_title = f"{slide_title}（续）"
             slide = prs.slides.add_slide(prs.slide_layouts[1])

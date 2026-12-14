@@ -145,3 +145,47 @@ def test_outline_json_becomes_speakable_slides():
     assert "{" not in markdown
     # 普通正文原样返回
     assert normalize_content("# 教案正文") == ("", "# 教案正文")
+
+
+def test_pptx_follows_model_page_breaks_and_skips_blank_sections(tmp_path, monkeypatch):
+    """模型自带「第 N 页」分页时按页出片：空标签页不出白片，重复页码只留一次。"""
+    monkeypatch.setattr(office_export, "EXPORT_DIR", tmp_path)
+    content = "\n".join(
+        [
+            "【导入】",
+            "## 第 1 页：标题页",
+            "标题：二叉树的遍历",
+            "## 第 2 页：学习目标",
+            "1. 理解遍历定义",
+            "2. 掌握三种遍历",
+            "## 导入",
+            "## 第 1 页：练习",
+            "1. 写出前序序列",
+            "## 第 1 页：标题页",
+            "标题：重复的封面",
+            "```python",
+            "print(root.value)",
+            "```",
+        ]
+    )
+    from pptx import Presentation
+
+    path = office_export.export_pptx("二叉树遍历", content, "数据结构")
+    titles = []
+    for slide in Presentation(str(path)).slides:
+        for shape in slide.shapes:
+            if shape.has_text_frame and shape == slide.shapes.title:
+                titles.append(shape.text_frame.text)
+    # 封面 + 第1/2/3页 + 结束页；重复的封面页、空标签「【导入】」「## 导入」都不出片
+    assert len(titles) == 5
+    assert titles[1].startswith("第 1 页：标题页")
+    assert titles[2].startswith("第 2 页：学习目标")
+    # 第二个子项自带「第 1 页」：拼成一份 PPT 时按实际顺序顺延编号
+    assert titles[3].startswith("第 3 页：练习")
+    body = " ".join(
+        shape.text_frame.text
+        for slide in Presentation(str(path)).slides
+        for shape in slide.shapes
+        if shape.has_text_frame
+    )
+    assert "```" not in body
