@@ -20,6 +20,12 @@ public interface CoursewareService {
      */
     Long uploadCourseware(CoursewareCreateDTO dto, Long teacherId);
 
+    /**
+     * AI 产物归档到课程：生成的真实文件（PPTX / DOCX）落到教学课件或教案。
+     * 管理员也可调用（资源归属记在课程负责教师名下）。
+     */
+    Long publishAiArtifact(CoursewareCreateDTO dto, Long userId, boolean isAdmin);
+
     /** Creates an outline from the structured node editor without requiring an uploaded file. */
     Long createStructuredTeachingOutline(StructuredOutlineCreateDTO dto, Long teacherId);
 

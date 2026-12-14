@@ -43,9 +43,15 @@ public class AiTeachingAgentController {
         return Result.success(agentService.list(courseId));
     }
 
-    /** 编辑草稿：仅创建人 + 仅 PENDING_REVIEW（审核通过后不可改）。 */
-    @PutMapping("/artifacts/{id}")
+    /** 单份产物详情：编辑草稿前 / 归档到课程时读取。 */
+    @GetMapping("/artifacts/{id}")
     @PreAuthorize("isAuthenticated()")
+    public Result<AiAgentArtifactVO> detail(@PathVariable Long id) {
+        return Result.success(agentService.detail(id));
+    }
+
+    /** 编辑草稿：仅创建人 + 仅 PENDING_REVIEW（审核通过后不可改）。 */
+    @PutMapping("/artifacts/{id}")    @PreAuthorize("isAuthenticated()")
     public Result<AiAgentArtifactVO> update(@PathVariable Long id,
                                             @RequestBody @Valid AiDraftRequest request) {
         return Result.success(agentService.update(id, request));

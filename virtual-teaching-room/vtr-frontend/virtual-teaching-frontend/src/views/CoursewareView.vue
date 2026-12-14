@@ -204,7 +204,8 @@ const canDeleteResource = (row) => (authStore.isAdmin && row?.resourceType === '
 const resourceTypes = [
   { id: 'assignments', title: '小节测验', icon: EditPen, tone: 'gold' },
   { id: 'teaching-video', title: '教学视频', icon: VideoPlay, tone: 'blue' },
-  { id: 'teaching-courseware', title: '教学课件', icon: Files, tone: 'gold' }
+  { id: 'teaching-courseware', title: '教学课件', icon: Files, tone: 'gold' },
+  { id: 'lesson-plan', title: '教案', icon: Notebook, tone: 'blue' }
 ]
 
 const activeCourse = computed(() => courses.value.find((item) => String(item.id) === String(route.query.courseId)) || null)
@@ -268,7 +269,8 @@ const chapterSummaries = computed(() => chapters.value.map((chapter) => {
     const labelMap = {
       'teaching-outline': '教学大纲',
       'teaching-video': '教学视频',
-      'teaching-courseware': '教学课件'
+      'teaching-courseware': '教学课件',
+      'lesson-plan': '教案'
     }
     return labelMap[item.resourceType] || (item.resourceType === 'assignments' ? '小节测验' : '课程资源')
   }))]
@@ -333,6 +335,7 @@ const isKnowledgeMap = computed(() => route.params.resourceType === 'knowledge-m
 const isTeachingVideo = computed(() => route.params.resourceType === 'teaching-video')
 const isQuestionBank = computed(() => route.params.resourceType === 'assignments')
 const isTeachingCourseware = computed(() => route.params.resourceType === 'teaching-courseware')
+const isLessonPlan = computed(() => route.params.resourceType === 'lesson-plan')
 const outlineResource = computed(() => list.value[0] || null)
 const knowledgeMapResource = computed(() => list.value[0] || null)
 const outlinePreviewResource = computed(() => outlineResource.value)
@@ -1201,9 +1204,31 @@ function selectCourseSection(section) {
   courseSection.value = section
   if (section === 'question-bank') ensureQuestionBankSelection()
   if (section === 'analysis' || section === 'mistakes') loadStudyAttempts()
+  if (section === 'lesson-plan') loadLessonPlans()
   if (section === 'students') {
     studentPage.value = 1
     loadCourseStudents()
+  }
+}
+
+const lessonPlans = ref([])
+const lessonPlansLoading = ref(false)
+
+async function loadLessonPlans() {
+  if (!activeCourse.value?.id || authStore.isStudent) return
+  lessonPlansLoading.value = true
+  try {
+    const pageData = normalizePage(await coursewareApi.list({
+      courseId: activeCourse.value.id,
+      resourceType: 'lesson-plan',
+      page: 1,
+      size: 50
+    }))
+    lessonPlans.value = pageData.list
+  } catch (error) {
+    lessonPlans.value = []
+  } finally {
+    lessonPlansLoading.value = false
   }
 }
 
@@ -1676,6 +1701,12 @@ async function uploadFile(event) {
     return
   }
 
+  if (isLessonPlan.value && !['doc', 'docx', 'pdf', 'md', 'txt'].includes(getFileExtension(file.name, file.type))) {
+    ElMessage.warning('教案仅支持 DOC、DOCX、PDF、MD、TXT 格式')
+    event.target.value = ''
+    return
+  }
+
   uploadLoading.value = true
 
   try {
@@ -2001,6 +2032,7 @@ onBeforeUnmount(() => {
         <nav class="course-study-nav">
           <button type="button" :class="{ active: courseSection === 'chapters' }" @click="selectCourseSection('chapters')"><List :size="18" />章节</button>
           <button type="button" :class="{ active: courseSection === 'knowledge-map' }" @click="selectCourseSection('knowledge-map')"><Collection :size="18" />知识图谱</button>
+          <button type="button" :class="{ active: courseSection === 'lesson-plan' }" @click="selectCourseSection('lesson-plan')"><Notebook :size="18" />教案</button>
           <button type="button" :class="{ active: courseSection === 'question-bank' }" @click="selectCourseSection('question-bank')"><EditPen :size="18" />题目库</button>
           <button type="button" :class="{ active: courseSection === 'students' }" @click="selectCourseSection('students')"><UserFilled :size="18" />学生管理</button>
           <button type="button" :class="{ active: courseSection === 'assignments' }" @click="selectCourseSection('assignments')"><EditPen :size="18" />作业</button>
@@ -2090,6 +2122,38 @@ onBeforeUnmount(() => {
         </section>
         <section v-else-if="courseSection === 'assignments'" class="course-study-section assignment-course-section">
           <AssignmentsView />
+        </section>
+        <section v-else-if="courseSection === 'lesson-plan'" class="course-study-section">
+          <div class="study-section-heading">
+            <div>
+              <h4>教案</h4>
+              <p>AI 生成的教案和教师上传的教案都汇总在这里；AI 产物定稿后会自动放进来。</p>
+            </div>
+            <el-button plain :loading="lessonPlansLoading" @click="loadLessonPlans">刷新</el-button>
+          </div>
+          <el-table :data="lessonPlans" v-loading="lessonPlansLoading">
+            <el-table-column prop="title" label="标题" min-width="240" />
+            <el-table-column label="状态" width="110">
+              <template #default="{ row }">
+                <el-tag size="small" :type="statusInfo(row.status)[1]">{{ statusInfo(row.status)[0] }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="文件" min-width="220">
+              <template #default="{ row }">{{ row.fileName || '—' }}</template>
+            </el-table-column>
+            <el-table-column label="更新时间" width="180">
+              <template #default="{ row }">{{ formatDateTime(row.updatedAt || row.createdAt) }}</template>
+            </el-table-column>
+            <el-table-column label="操作" width="170" fixed="right">
+              <template #default="{ row }">
+                <el-button size="small" plain @click="loadDetail(row)">打开</el-button>
+                <el-button size="small" plain @click="downloadCourseware(row)">下载</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+          <p v-if="!lessonPlansLoading && !lessonPlans.length" class="study-empty">
+            还没有教案。可以让智能体生成（例如「帮我写《操作系统原理》的教案」），定稿后会自动出现在这里。
+          </p>
         </section>
         <section v-else class="course-study-section">
           <div class="chapter-directory-actions">
@@ -2533,9 +2597,9 @@ onBeforeUnmount(() => {
               </el-select>
             </el-form-item>
             <el-form-item label="资源文件">
-               <input type="file" :accept="isTeachingOutline ? 'application/pdf,.pdf' : isKnowledgeMap ? '.json,.mm,.xmind,.pdf,.png,.jpg,.jpeg' : isTeachingCourseware ? '.ppt,.pptx,.pdf' : '.pdf,.ppt,.pptx,.doc,.docx,.jpg,.jpeg,.png,.gif,.mp4,.zip,.rar,.txt'" @change="uploadFile" />
+               <input type="file" :accept="isTeachingOutline ? 'application/pdf,.pdf' : isKnowledgeMap ? '.json,.mm,.xmind,.pdf,.png,.jpg,.jpeg' : isTeachingCourseware ? '.ppt,.pptx,.pdf' : isLessonPlan ? '.doc,.docx,.pdf,.md,.txt' : '.pdf,.ppt,.pptx,.doc,.docx,.jpg,.jpeg,.png,.gif,.mp4,.zip,.rar,.txt'" @change="uploadFile" />
               <div class="footer-note" style="margin-top: 8px;">
-                 {{ uploadLoading ? '正在上传资源...' : isTeachingOutline ? '支持上传 PDF 源文件，页面会按导图内容说明生成思维导图' : isKnowledgeMap ? '支持上传 JSON、XMind、MindMup、PDF 或图片；课程内直接发布' : isTeachingCourseware ? '仅支持上传 PPT、PPTX、PDF；课程内直接发布，全校公开需审核' : '支持上传 pdf、ppt、doc、图片、视频、压缩包等后端允许的类型' }}
+                 {{ uploadLoading ? '正在上传资源...' : isTeachingOutline ? '支持上传 PDF 源文件，页面会按导图内容说明生成思维导图' : isKnowledgeMap ? '支持上传 JSON、XMind、MindMup、PDF 或图片；课程内直接发布' : isTeachingCourseware ? '仅支持上传 PPT、PPTX、PDF；课程内直接发布，全校公开需审核' : isLessonPlan ? '支持上传 DOC、DOCX、PDF、MD、TXT；AI 生成的教案会自动落到这里' : '支持上传 pdf、ppt、doc、图片、视频、压缩包等后端允许的类型' }}
               </div>
             </el-form-item>
             <el-form-item label="已上传文件" v-if="editor.fileName">

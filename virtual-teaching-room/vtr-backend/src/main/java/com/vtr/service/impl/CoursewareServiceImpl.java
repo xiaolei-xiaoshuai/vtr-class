@@ -78,10 +78,12 @@ public class CoursewareServiceImpl implements CoursewareService {
     private static final String TEACHING_VIDEO = "teaching-video";
     private static final String TEACHING_COURSEWARE = "teaching-courseware";
     private static final String KNOWLEDGE_MAP = "knowledge-map";
+    /** 教案：AI 生成的 .docx 落到课程里，和课件同一套资源/权限/列表。 */
+    private static final String LESSON_PLAN = "lesson-plan";
     private static final Set<String> VIDEO_TYPES = Set.of("CORE", "EXERCISE", "LAB", "EXTENSION");
 
     private static final Set<String> SUPPORTED_RESOURCE_TYPES = Set.of(
-            "knowledge-map", "assignments",
+            "knowledge-map", "assignments", "lesson-plan",
             "teaching-video", "teaching-outline", "teaching-courseware"
     );
 
@@ -108,8 +110,31 @@ public class CoursewareServiceImpl implements CoursewareService {
     @Override
     @Transactional
     public Long uploadCourseware(CoursewareCreateDTO dto, Long teacherId) {
+        return createCourseware(dto, teacherId, false);
+    }
+
+    /**
+     * AI 产物归档到课程（教学课件 / 教案）。
+     *
+     * <p>和正常上传的区别：允许管理员把智能体生成的内容放进课程（课程教学内容通常
+     * 只允许任课教师建设，但「AI 产物归档」是管理动作）；资源归属记在课程负责教师
+     * 名下，避免管理员账号成为课程资源作者。</p>
+     */
+    @Override
+    @Transactional
+    public Long publishAiArtifact(CoursewareCreateDTO dto, Long userId, boolean isAdmin) {
+        Long ownerId = userId;
+        if (isAdmin) {
+            ownerId = courseRepository.findById(dto.getCourseId())
+                    .map(Course::getCreatedBy).orElse(userId);
+        }
+        return createCourseware(dto, ownerId, isAdmin);
+    }
+
+    private Long createCourseware(CoursewareCreateDTO dto, Long teacherId, boolean isAdmin) {
         Long schoolId = requireUserSchool(teacherId);
         validateResourceType(dto.getResourceType());
+        validateLessonPlan(dto.getResourceType(), dto.getFileName(), dto.getFileType());
         validateTeachingOutline(dto.getResourceType(), dto.getCourseId(), dto.getChapter(), dto.getSectionId(), dto.getFileName(), dto.getFileType());
         validateTeachingVideo(dto.getResourceType(), dto.getFileName(), dto.getFileType(), dto.getVideoType());
         validateTeachingCourseware(dto.getResourceType(), dto.getFileName(), dto.getFileType());
@@ -118,7 +143,7 @@ public class CoursewareServiceImpl implements CoursewareService {
         if (!structuredKnowledgeMap) {
             validateFileReference(dto.getFileUrl(), dto.getFileName(), dto.getFileSize());
         }
-        validateResourceScope(dto.getCourseId(), dto.getClassroomId(), dto.getVisibility(), teacherId, false);
+        validateResourceScope(dto.getCourseId(), dto.getClassroomId(), dto.getVisibility(), teacherId, isAdmin);
         if (TEACHING_OUTLINE.equals(dto.getResourceType())) {
             ensureSingleTeachingOutline(dto.getCourseId(), null, null, null);
         }
@@ -1047,6 +1072,7 @@ public class CoursewareServiceImpl implements CoursewareService {
         return TEACHING_OUTLINE.equals(resourceType) ? "教学大纲"
                 : TEACHING_VIDEO.equals(resourceType) ? "教学视频"
                 : TEACHING_COURSEWARE.equals(resourceType) ? "教学课件"
+                : LESSON_PLAN.equals(resourceType) ? "教案"
                 : KNOWLEDGE_MAP.equals(resourceType) ? "知识图谱" : "教学资源";
     }
 
@@ -1164,6 +1190,16 @@ public class CoursewareServiceImpl implements CoursewareService {
         }
         if (StringUtils.hasText(videoType) && !VIDEO_TYPES.contains(videoType.toUpperCase())) {
             throw new BusinessException("教学视频类型无效");
+        }
+    }
+
+    private void validateLessonPlan(String resourceType, String fileName, String fileType) {
+        if (!LESSON_PLAN.equals(resourceType)) return;
+        String extension = StringUtils.getFilenameExtension(fileName);
+        Set<String> supported = Set.of("doc", "docx", "pdf", "md", "txt");
+        if (!supported.contains(String.valueOf(extension).toLowerCase())
+                && !supported.contains(String.valueOf(fileType).toLowerCase())) {
+            throw new BusinessException("教案仅支持 DOC、DOCX、PDF、MD、TXT 格式");
         }
     }
 

@@ -3,7 +3,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import PageHero from '@/components/PageHero.vue'
-import { aiApi } from '@/api'
+import { aiApi, courseApi } from '@/api'
+import { getToken } from '@/utils/auth'
 
 const route = useRoute()
 const router = useRouter()
@@ -15,6 +16,14 @@ const keyword = ref('')
 const statusFilter = ref('ALL')
 
 const editor = reactive({ visible: false, id: null, title: '', content: '', saving: false })
+const publish = reactive({
+  visible: false,
+  item: null,
+  courseId: null,
+  courses: [],
+  loading: false,
+  result: null
+})
 
 const STATUS_LABEL = { PENDING_REVIEW: '待审核', APPROVED: '已通过', REJECTED: '已打回', USED: '已使用' }
 const TASK_LABEL = {
@@ -139,6 +148,53 @@ async function copyContent(item) {
   }
 }
 
+function looksLikeCourseFile(item) {
+  const text = `${item?.title || ''} ${item?.taskType || ''}`
+  return /PPT|课件|幻灯片|演示文稿|教案|备课|教学设计|TEACHING_OUTLINE|LESSON_PLAN/i.test(text)
+}
+
+async function openPublish(item) {
+  publish.item = item
+  publish.result = null
+  publish.courseId = item.courseId ? Number(item.courseId) : null
+  publish.visible = true
+  if (!publish.courses.length) {
+    try {
+      const data = await courseApi.list()
+      publish.courses = Array.isArray(data) ? data : (data?.list || [])
+    } catch (error) {
+      publish.courses = []
+    }
+  }
+}
+
+async function doPublish() {
+  if (!publish.item || publish.loading) return
+  publish.loading = true
+  try {
+    const response = await fetch('/agent-api/api/agent/artifacts/publish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
+      body: JSON.stringify({ artifactId: publish.item.id, courseId: publish.courseId || undefined })
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(data?.detail || '归档失败')
+    publish.result = data
+    ElMessage.success('已放到课程')
+  } catch (error) {
+    ElMessage.error(error?.message || '归档失败')
+  } finally {
+    publish.loading = false
+  }
+}
+
+function openPublished() {
+  if (publish.result?.path) {
+    publish.visible = false
+    router.push(publish.result.path)
+  }
+}
+
 onMounted(async () => {
   await load()
   const wanted = String(route.query.id || '')
@@ -212,6 +268,13 @@ onMounted(async () => {
             <el-button size="small" plain @click="openEditor(item)">打开</el-button>
             <el-button size="small" plain @click="copyContent(item)">复制正文</el-button>
             <el-button
+              v-if="looksLikeCourseFile(item)"
+              size="small"
+              plain
+              type="success"
+              @click="openPublish(item)"
+            >放到课程</el-button>
+            <el-button
               v-if="item.status === 'PENDING_REVIEW'"
               size="small"
               type="primary"
@@ -240,6 +303,37 @@ onMounted(async () => {
       <template #footer>
         <el-button @click="closeEditor">关闭</el-button>
         <el-button type="primary" :loading="editor.saving" @click="save">保存改动</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="publish.visible" title="放到课程" width="520px">
+      <template v-if="!publish.result">
+        <p class="publish-hint">
+          会把《{{ publish.item?.title }}》生成真实文件（PPT → 教学课件，教案 → 教案），放到所选课程里；
+          可见性设为「仅教师」，不会直接通知学生。
+        </p>
+        <el-select v-model="publish.courseId" placeholder="选择课程" style="width: 100%">
+          <el-option
+            v-for="course in publish.courses"
+            :key="course.id"
+            :label="course.courseName || course.name"
+            :value="course.id"
+          />
+        </el-select>
+      </template>
+      <template v-else>
+        <p class="publish-ok">已放到《{{ publish.result.courseName || '课程' }}》→ {{ publish.result.resourceLabel }}</p>
+        <p class="publish-meta">文件名：{{ publish.result.fileName }}</p>
+      </template>
+      <template #footer>
+        <template v-if="!publish.result">
+          <el-button @click="publish.visible = false">取消</el-button>
+          <el-button type="primary" :loading="publish.loading" :disabled="!publish.courseId" @click="doPublish">开始归档</el-button>
+        </template>
+        <template v-else>
+          <el-button @click="publish.visible = false">关闭</el-button>
+          <el-button type="primary" @click="openPublished">打开看看</el-button>
+        </template>
       </template>
     </el-dialog>
   </div>
@@ -420,5 +514,24 @@ onMounted(async () => {
   font-family: inherit;
   line-height: 1.7;
   resize: vertical;
+}
+
+.publish-hint {
+  color: var(--text-muted);
+  line-height: 1.7;
+  margin: 0 0 14px;
+}
+
+.publish-ok {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--brand, #2f6b4f);
+  margin: 0 0 8px;
+}
+
+.publish-meta {
+  font-size: 13px;
+  color: var(--text-muted);
+  word-break: break-all;
 }
 </style>

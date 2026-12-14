@@ -1148,6 +1148,43 @@ def auto_speak_tick_result(authorization: str | None = Header(default=None)):
     return autospeak.tick_result()
 
 
+@app.post("/api/agent/artifacts/publish")
+def publish_artifact_to_course(body: dict, authorization: str | None = Header(default=None)):
+    """把一份 AI 产物（PPT / 教案）生成真实文件并放进课程对应位置。
+
+    前端「AI 产物」页的「放到课程」按钮调用；也支持给没有课程的老产物补选课程。
+    """
+    token = _require_token(authorization)
+    artifact_id = body.get("artifactId")
+    if not artifact_id:
+        raise HTTPException(status_code=400, detail="缺少 artifactId")
+    from app.publish import fetch_artifact, publish_content
+
+    try:
+        artifact = fetch_artifact(artifact_id, token)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=400, detail=f"读取 AI 产物失败：{exc}") from exc
+    course_id = body.get("courseId") or artifact.get("courseId")
+    info = publish_content(
+        title=str(artifact.get("title") or ""),
+        content=str(artifact.get("content") or ""),
+        course_id=course_id,
+        token=token,
+        task_type=str(artifact.get("taskType") or ""),
+        kind="",
+    )
+    if not info.get("published"):
+        reason = info.get("reason") or ""
+        detail = (
+            "这份产物不是 PPT / 教案，暂不支持自动归档到课程。"
+            if reason == "not_exportable"
+            else "请先选择要放进的课程。" if reason == "no_course"
+            else f"归档失败：{reason}" if reason else "归档失败"
+        )
+        raise HTTPException(status_code=400, detail=detail)
+    return info
+
+
 @app.get("/api/agent/outer/recent")
 def outer_recent(authorization: str | None = Header(default=None)):
     token = _require_token(authorization)

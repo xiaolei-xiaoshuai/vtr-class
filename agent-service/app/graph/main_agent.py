@@ -388,6 +388,51 @@ def _draft_content(tool: str, course_name: str, message: str) -> tuple[str, str]
     return label, "\n".join(lines)
 
 
+def _auto_publish_artifact(
+    state: "AgentState", tool_name: str, args: dict[str, Any], data: Any
+) -> None:
+    """工作台产物生成后，PPT / 教案顺手落到课程（教学课件 / 教案）。
+
+    失败不改变本轮结果：产物仍在「AI 产物」里，回复只多一句诚实说明。
+    """
+    if not isinstance(data, dict) or not data.get("id"):
+        return
+    title = str(data.get("title") or "")
+    content = str(data.get("content") or "")
+    if not content.strip():
+        return
+    course_id = data.get("courseId") or args.get("courseId") or state.get("courseId")
+    task_type = str(data.get("taskType") or "")
+    try:
+        from app.publish import publish_content
+
+        info = publish_content(
+            title=title,
+            content=content,
+            course_id=course_id,
+            token=state.get("token", ""),
+            task_type=task_type,
+            kind=tool_name,
+        )
+    except Exception as exc:  # noqa: BLE001 - 归档失败不能影响回答
+        info = {"published": False, "reason": str(exc)}
+    if info.get("published") or info.get("reason") not in ("not_exportable", ""):
+        state["artifactPublish"] = info
+
+
+def _published_note(state: "AgentState") -> str:
+    info = state.get("artifactPublish") or {}
+    if not info.get("published"):
+        reason = str(info.get("reason") or "")
+        if reason and reason != "not_exportable":
+            return f"\n（自动放到课程失败：{reason}；内容已完整保存在「AI 产物」。）"
+        return ""
+    label = info.get("resourceLabel") or "课程资源"
+    course = info.get("courseName") or "课程"
+    path = info.get("path") or "/courseware"
+    return f"\n已放到《{course}》→ {label}：[打开{label}]({path})。同时保留在「AI 产物」待审核。"
+
+
 def _workbench_draft_fallback(
     state: AgentState, action: dict[str, Any], exc: "ToolError"
 ) -> dict[str, Any] | None:
@@ -5251,6 +5296,7 @@ def execute_node(state: AgentState) -> AgentState:
                 _emit(state, "tool_result", tool="workbench.draft", ok=True, data=data, index=index, total=total)
                 results.append({"tool": "workbench.draft", "ok": True, "data": data})
                 _record_audit(state, [{"tool": "workbench.draft", "args": action.get("args") or {}, "risk": "R1"}], ok=True, note="模型未配置，已存模板草稿", result=data)
+                _auto_publish_artifact(state, "workbench.draft", action.get("args") or {}, data)
                 continue
             state["status"] = "FAILED"
             state["failedStep"] = index
@@ -5268,6 +5314,11 @@ def execute_node(state: AgentState) -> AgentState:
             break
 
         _emit(state, "tool_result", tool=spec.name, ok=True, data=data, index=index, total=total)
+
+        # 工作台产物落地：PPT / 教案生成后顺手放回课程（教学课件 / 教案），
+        # 而不是只躺在「AI 产物」里让人找不到。
+        if spec.name in ("workbench.lesson_plan", "workbench.ppt_outline", "workbench.draft"):
+            _auto_publish_artifact(state, spec.name, args, data)
 
         # 学生开始考试：记住 attemptId 和题目顺序，下一步提交答卷要用
         if spec.name == "student.exam_start" and isinstance(data, dict):
@@ -7626,7 +7677,7 @@ def _compose_reply(state: AgentState) -> str:
             f"已先把「{title}」存成模板草稿（ID {info.get('id')}，状态 {status}），"
             "里面是骨架 + 提示词，可以在工作台补全后审核。"
         )
-        return reply + _append_verify(tool, action, data)
+        return reply + _published_note(state) + _append_verify(tool, action, data)
 
     if tool == "bot.delegate":
         info = data if isinstance(data, dict) else {}
@@ -7719,7 +7770,7 @@ def _compose_reply(state: AgentState) -> str:
             f"已把「{title}」存成模板草稿（ID {info.get('id')}，状态 {info.get('status')}），"
             "里面是骨架 + 提示词，可以在工作台补全后审核。"
         )
-        return reply + _append_verify(tool, action, data)
+        return reply + _published_note(state) + _append_verify(tool, action, data)
 
     if tool.startswith("workbench."):
         info = data if isinstance(data, dict) else {}
@@ -7741,7 +7792,7 @@ def _compose_reply(state: AgentState) -> str:
         reply = f"已生成《{course_name}》的{label}（{title}）：{content_preview}……\n{tail}"
         if not info.get("hasEvidence"):
             reply += "\n（没挂检索依据，建议人工核对）"
-        return reply + _append_verify(tool, action, data)
+        return reply + _published_note(state) + _append_verify(tool, action, data)
 
     if tool == "ai.list":
         items = [i for i in _items(data) if isinstance(i, dict)]

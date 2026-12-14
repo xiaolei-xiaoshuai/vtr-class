@@ -141,6 +141,17 @@ public class CoursewareController {
     }
 
     /**
+     * AI 产物归档：把智能体生成的 PPTX / DOCX 放进课程的「教学课件 / 教案」。
+     * 管理员也可调用（资源归属记在课程负责教师名下，不发学生通知）。
+     */
+    @PostMapping("/ai-publish")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'SUPER_ADMIN')")
+    public Result<Long> publishAiArtifact(@RequestBody @Valid CoursewareCreateDTO dto) {
+        Long id = coursewareService.publishAiArtifact(dto, getCurrentUserId(), isAdminRole(getCurrentUserRole()));
+        return Result.success(id);
+    }
+
+    /**
      * 更新课件（仅教师/管理员）
      */
     @PutMapping("/{id}")

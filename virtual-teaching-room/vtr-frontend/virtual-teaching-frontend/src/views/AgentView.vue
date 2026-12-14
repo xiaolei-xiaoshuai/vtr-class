@@ -1,10 +1,12 @@
 <script setup>
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { getToken } from '@/utils/auth'
 import { useAuthStore } from '@/stores/auth'
 import AgentMessageText from '@/components/AgentMessageText.vue'
 
 const authStore = useAuthStore()
+const router = useRouter()
 const isStudent = computed(() => authStore.isStudent)
 
 const messages = ref([])
@@ -483,6 +485,7 @@ async function outerSubmitFinal() {
       if (landing?.landed) {
         msg += `\n${landing.landingNote}`
         if (landing.landingType === 'EXAM_DRAFT') msg += ' [去核对考试草稿](/exams)'
+        if (landing.businessPath) msg += ` [打开${landing.businessLabel || '课程资源'}](${landing.businessPath})`
       } else if (landing?.landingNote) {
         msg += `\n${landing.landingNote}`
       }
@@ -495,6 +498,8 @@ async function outerSubmitFinal() {
           title: landing.artifactTitle || outerBoard.value?.title || 'AI 产物',
           status: landing.artifactStatus || 'PENDING_REVIEW',
           content: landing.content || '',
+          businessPath: landing.businessPath || '',
+          businessLabel: landing.businessLabel || '',
           sources: []
         })
       }
@@ -1540,6 +1545,13 @@ onMounted(async () => {
                 <div class="artifact-actions">
                   <el-button size="mini" plain @click="copyArtifact(card, 'prompt')">复制 prompt</el-button>
                   <el-button size="mini" plain @click="copyArtifact(card, 'content')">复制内容</el-button>
+                  <el-button
+                    v-if="card.businessPath"
+                    size="mini"
+                    type="success"
+                    plain
+                    @click="router.push(card.businessPath)"
+                  >打开{{ card.businessLabel || '课程资源' }}</el-button>
                 </div>
                 <div class="artifact-meta muted">
                   <span>ID {{ card.id }}</span>

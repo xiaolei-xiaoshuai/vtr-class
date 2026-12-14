@@ -136,18 +136,19 @@ def _land_artifact(
                 ),
             }
         if not is_exam:
+            task_type = "LESSON_PLAN" if kind == "LESSON_PLAN" else "GENERIC"
             draft_args: dict[str, Any] = {
                 "title": title or "外循环生成产物（待审核）",
                 # 全文落地：以前截到 6000 字，长产物（多阶段教案）尾部被切掉且无人察觉。
                 "content": joined,
-                "taskType": "LESSON_PLAN" if kind == "LESSON_PLAN" else "GENERIC",
+                "taskType": task_type,
             }
             if course_id.isdigit():
                 # 关联了课程时挂上课程，草稿才能在课程详情/按课程筛选里被找到。
                 draft_args["courseId"] = int(course_id)
             result = call_tool(get_tool("workbench.draft"), draft_args, token)
             artifact_id = result.get("id") if isinstance(result, dict) else result
-            return {
+            base = {
                 "landed": True,
                 "landingType": "AI_ARTIFACT_DRAFT",
                 "landingRef": str(artifact_id or ""),
@@ -158,6 +159,43 @@ def _land_artifact(
                 "artifactStatus": "PENDING_REVIEW",
                 "content": joined,
             }
+            # PPT / 教案不只留在 AI 产物里：生成真实文件并落到课程
+            # （教学课件 / 教案），用户才能在它该在的位置找到。
+            try:
+                from app.publish import publish_content
+
+                published = publish_content(
+                    title=title or draft_args["title"],
+                    content=joined,
+                    course_id=course_id,
+                    token=token,
+                    task_type=task_type,
+                    kind=kind,
+                )
+            except Exception as exc:  # noqa: BLE001 - 归档失败仍保留 AI 产物
+                published = {"published": False, "reason": str(exc)}
+            if published.get("published"):
+                base.update(
+                    {
+                        "landingType": "COURSEWARE",
+                        "landingRef": published.get("coursewareId") or "",
+                        "businessPath": published.get("path") or "",
+                        "businessLabel": published.get("resourceLabel") or "",
+                        "businessCourse": published.get("courseName") or "",
+                        "fileName": published.get("fileName") or "",
+                        "landingNote": (
+                            f"已放到《{published.get('courseName') or '课程'}》→ "
+                            f"{published.get('resourceLabel')}（{published.get('fileName')}），"
+                            "可直接在课程里打开；同时保留在「AI 产物」待审核。"
+                        ),
+                    }
+                )
+            elif published.get("reason") not in ("not_exportable", ""):
+                base["landingNote"] += (
+                    f"（自动归档到课程失败：{published.get('reason')}；"
+                    "内容仍完整保留在 AI 产物里。）"
+                )
+            return base
     except Exception as exc:  # noqa: BLE001 - 落地失败不应让定稿失败
         return {
             "landed": False,

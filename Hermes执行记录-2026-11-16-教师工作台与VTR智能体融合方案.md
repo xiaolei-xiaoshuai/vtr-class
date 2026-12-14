@@ -5489,3 +5489,55 @@ owner 追问「最后让他做的那个我没看到，他写在哪了？」—�
 - 后端 1348 passed；路由评测 225/225；前端 build 通过。
 - EGO 真机（空间「AI产物可见性验证」）：`/loop 写一份《操作系统原理》内存管理的课堂小结 --items=导入,新授,练习,小结` → 确认卡就带 `courseId: 11` → 4 阶段跑完 → 定稿后对话出现产物卡「ID 16 · 待审核」→ 点「查看我的 AI 产物」进 `/artifacts` 列表 → 打开正文 5925 字、结尾「[课程结束]」完整（未被截断）、URL 深链 `?id=16` → 点「通过」状态变已通过。第二单《数据结构》绪论小结确认 `courseId: 20`、产物 ID 17；运行中 DB `engine_running=1`、结束后 `engine_running=0 / all_done`。
 - 截图：`e2e-1..e2e-10-*.png`。
+
+### 96.13 产物回到它该在的位置：PPT 进教学课件、教案进课程（2026-12-14）
+
+owner 追问：「它生成了这个报告，它没有告诉我报告放在哪啊？」「PPT 没有放到它应有的位置上面，就是教案上面……为什么要单独弄一个 AI 产物呢？」
+
+**先说清楚事实（当时的真实状态）**
+- 全仓搜「教案」只命中 `AiAgentArtifact`（AI 产物表），**产品里没有教案实体、页面、接口**。
+- 「教学课件」是真模块（`courseware` 表 + 教学中心），但必填 `fileUrl / fileName / fileType / fileSize`；智能体只产文字、没产文件，物理上放不进去。
+- 所以 AI 产物不是「偷懒的收件箱」，而是当时唯一能待的地方——但这是错的终点。
+
+**本轮改为「AI 产物是生成记录，业务位置才是终点」**
+
+1）真文件导出（`agent-service/app/office_export.py`，新）
+- 装 `python-pptx 1.0.2`、`python-docx 1.2.0`。
+- Markdown → `.pptx`：封面 + 每节一页（最多 6 条/页、超长自动续页）+ 结束页；`#/##` 分页、`###` 作为要点，表格行转要点。
+- Markdown → `.docx`：Title + Heading 1 + List Bullet，中文字体（宋体）显式设置，内容可编辑。
+- 文件落在 `agent-service/data/exports/`，文件名 = 标题 + 时间戳（已做非法字符清洗）。
+
+2）归档到课程（`agent-service/app/publish.py`，新）
+- `detect_export_kind`：任务类型（`TEACHING_OUTLINE` / `LESSON_PLAN`）+ 标题关键词（PPT/课件/幻灯片/演示文稿、教案/备课/教学设计）判断导出格式。
+- 流程：生成文件 → `POST /api/upload/courseware` → `POST /api/courseware/ai-publish`。
+- 资源类型：PPT → `teaching-courseware`（教学课件）；教案 → **新增 `lesson-plan`（教案）**。
+- 可见性 `PRIVATE` + 面向对象 `TEACHER`：先在课程里能看到，**不触发学生通知**；教师核对后可自行改可见性。
+- AI 产物没有小节归属：自动落到课程第一个小节，否则课程页按小节筛资源时会「看不见」；课程没有小节时留空，走课程级「教案」页。
+
+3）后端（VTR）
+- `CoursewareServiceImpl`：`SUPPORTED_RESOURCE_TYPES` 增加 `lesson-plan`；新增 `validateLessonPlan`（DOC/DOCX/PDF/MD/TXT）；`resourceTypeLabel` 增加「教案」。
+- `uploadCourseware` 重构为 `createCourseware(dto, teacherId, isAdmin)`；新增 `publishAiArtifact`：**管理员也能归档 AI 产物到课程**（正常上传仍遵守「管理员不建设课程教学内容」），资源归属记在课程负责教师名下。
+- 新增 `POST /api/courseware/ai-publish`。
+- 新增 `GET /api/ai/teaching-agent/artifacts/{id}`（创建人 / 管理员可读），供「放到课程」读取老产物。
+
+4）智能体侧接入
+- 外循环定稿：`_land_artifact` 在 AI 产物之外调用 `publish_content`；成功时返回 `landingType=COURSEWARE`、`businessPath`、`businessLabel`、`fileName`，对话里同时给「打开教学课件 / 打开教案」链接，产物卡也带按钮。
+- 普通工作台：`execute_node` 在 `workbench.lesson_plan / workbench.ppt_outline / workbench.draft` 成功后自动归档；回复里追加「已放到《课程》→ 教案：[打开教案](…)」。
+- 归档失败不影响定稿 / 回答：只降级为「AI 产物仍在，自动归档失败原因如下」。
+
+5）前端
+- 「AI 产物」页新增「放到课程」按钮：弹窗选课程（老产物 `courseId` 为空时补选），归档后显示「已放到《课程》→ 教学课件/教案」并可直达。
+- 教学中心课程页（教师视角）侧边栏新增「教案」：列出本课程全部教案（含 AI 生成），可打开详情 / 下载。
+- 小节资源分类新增「教案」卡（上传支持 DOC/DOCX/PDF/MD/TXT）。
+- 会话产物卡新增「打开教学课件 / 打开教案」按钮。
+
+**验证**
+- Python：`tests/test_publish.py` 新增 6 例（类型识别、真文件导出可解析、外循环落地成功带 path、失败保留 AI 产物且说明原因、假 token / 无课程 / 非 PPT 教案不导出）；全套 **1353 passed**；路由评测 **225/225**。
+- Java：JDK17 `mvn -DskipTests compile` 通过；后端重启后接口可用。
+- 前端：`npm run build` 通过。
+- 真机数据（API + DB 双确认）：
+  - 教师（`demo-teacher`）与管理员（`teaching-admin`）都能把 PPT 归档到《数据结构》（course 20）→ `courseware id=13`，`resourceType=teaching-courseware`，文件 `.pptx` 已上传，列表按小节 2 能查到。
+  - 管理员把教案归档到《操作系统原理》（course 11）→ `courseware id=12`，`resourceType=lesson-plan`，课程级「教案」页能查到。
+  - 老产物直接修好：artifact 12《二叉树的演讲PPT》→ 课程 20 教学课件（id=13）；artifact 14《写一份《二叉树》的三段式课堂小结》→ 课程 20 教案（id=14）。两份都能在对应位置打开。
+  - 测试产生的两条重复课件（id=10/11）已由教师账号删除（`status=DELETED`）。
+- 说明：浏览器当时由用户接管，本轮 UI 点击走查未做；接口 / 数据 / 构建已验证，用户回「继续」后可补 EGO 截图。

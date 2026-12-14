@@ -3,6 +3,7 @@ package com.vtr.service;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vtr.common.exception.BusinessException;
+import com.vtr.common.exception.NotFoundException;
 import com.vtr.dto.AiChatRequest;
 import com.vtr.dto.AiDraftRequest;
 import com.vtr.entity.AiAgentArtifact;
@@ -132,6 +133,16 @@ public class AiTeachingAgentService {
                 .filter(item -> editor || "APPROVED".equals(item.getStatus()))
                 .map(item -> toVO(item, readSources(item.getSourcesJson())))
                 .toList();
+    }
+
+    /** 单份产物详情：创建人可看，管理员可看（用于把 AI 产物归档到课程）。 */
+    public AiAgentArtifactVO detail(Long id) {
+        AiAgentArtifact item = artifactRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("AI 产物", id));
+        if (!SecurityUtils.isAdmin() && !SecurityUtils.getCurrentUserId().equals(item.getCreatedBy())) {
+            throw new BusinessException(403, "只能查看自己创建的 AI 产物");
+        }
+        return toVO(item, readSources(item.getSourcesJson()));
     }
 
     /**

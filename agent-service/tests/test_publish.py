@@ -1,0 +1,82 @@
+"""产物落到课程：类型识别 / 真文件导出 / 外循环落地联动。"""
+
+from unittest.mock import patch
+
+from app import office_export, outer_loop
+from app.publish import detect_export_kind, publish_content
+
+
+def _task(**over):
+    task = {"taskId": "ot1", "kind": "GENERIC", "title": "二叉树的遍历 PPT", "courseId": "20"}
+    task.update(over)
+    return task
+
+
+def _items():
+    return [{"label": "导入", "seq": 0, "generated": "先序遍历：根 → 左 → 右"}]
+
+
+def test_detect_export_kind():
+    assert detect_export_kind("二叉树的演讲PPT", "", "") == "pptx"
+    assert detect_export_kind("课程课件大纲", "", "") == "pptx"
+    assert detect_export_kind("操作系统教案", "", "") == "docx"
+    assert detect_export_kind("课堂小结", "LESSON_PLAN", "") == "docx"
+    assert detect_export_kind("写一份课堂小结", "GENERIC", "GENERIC") == ""
+
+
+def test_export_pptx_and_docx_have_content(tmp_path, monkeypatch):
+    monkeypatch.setattr(office_export, "EXPORT_DIR", tmp_path)
+    content = "# 一、核心概念\n- 分页：固定大小\n\n## 二、练习\n1. 地址转换\n"
+    pptx = office_export.export_pptx("内存管理课件", content, "操作系统原理")
+    docx = office_export.export_docx("内存管理教案", content, "操作系统原理")
+    assert pptx.exists() and pptx.stat().st_size > 5000
+    assert docx.exists() and docx.stat().st_size > 5000
+    from pptx import Presentation
+    from docx import Document
+
+    assert len(Presentation(str(pptx)).slides) >= 3
+    text = "\n".join(p.text for p in Document(str(docx)).paragraphs)
+    assert "核心概念" in text and "地址转换" in text
+
+
+def test_land_publishes_ppt_to_course_and_keeps_artifact_card():
+    published = {
+        "published": True,
+        "courseName": "数据结构",
+        "resourceLabel": "教学课件",
+        "coursewareId": "9",
+        "fileName": "二叉树.pptx",
+        "path": "/courseware/teaching-courseware?courseId=20&resourceId=9",
+    }
+    with patch.object(outer_loop, "call_tool", return_value={"id": "art9"}), \
+         patch.object(outer_loop, "get_tool", return_value=object()), \
+         patch("app.publish.publish_content", return_value=published):
+        r = outer_loop._land_artifact(_task(), _items(), {"token": "a.b.c"})
+    assert r["landed"] is True
+    assert r["landingType"] == "COURSEWARE"
+    assert r["landingRef"] == "9"
+    assert r["businessPath"].startswith("/courseware/teaching-courseware")
+    assert r["businessLabel"] == "教学课件"
+    assert "已放到《数据结构》" in r["landingNote"]
+    # AI 产物仍然保留，对话里还能打开
+    assert r["artifactId"] == "art9"
+    assert r["artifactStatus"] == "PENDING_REVIEW"
+
+
+def test_land_publish_failure_keeps_artifact_with_honest_note():
+    with patch.object(outer_loop, "call_tool", return_value={"id": "art10"}), \
+         patch.object(outer_loop, "get_tool", return_value=object()), \
+         patch("app.publish.publish_content", return_value={"published": False, "reason": "上传失败"}):
+        r = outer_loop._land_artifact(_task(), _items(), {"token": "a.b.c"})
+    assert r["landed"] is True
+    assert r["landingType"] == "AI_ARTIFACT_DRAFT"
+    assert "自动归档到课程失败" in r["landingNote"]
+    assert "上传失败" in r["landingNote"]
+    assert r["artifactId"] == "art10"
+
+
+def test_publish_skips_fake_token_and_missing_course():
+    assert publish_content(title="教案", content="x", course_id=10, token="t")["reason"] == "no_token"
+    fake_jwt = "a.b.c"
+    assert publish_content(title="教案", content="x", course_id="", token=fake_jwt)["reason"] == "no_course"
+    assert publish_content(title="课堂小结", content="x", course_id=10, token=fake_jwt)["reason"] == "not_exportable"
