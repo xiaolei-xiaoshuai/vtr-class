@@ -2585,6 +2585,73 @@ def active_outer_task(owner_id: str, session_id: str = "") -> dict[str, Any] | N
     return _outer_task_row(row) if row else None
 
 
+def recent_outer_task(owner_id: str) -> dict[str, Any] | None:
+    """最近动过的任务（含已定稿）。
+
+    工作台以前只认 active：定稿后任务变成 completed，再点「外循环工作台」就会
+    打开一个很早以前没跑完的空任务，教师以为「写的东西没了」。
+    """
+    with _lock, _conn() as conn:
+        row = conn.execute(
+            "SELECT * FROM outer_task WHERE owner_id=? AND status!='archived'"
+            " ORDER BY updated_at DESC LIMIT 1",
+            (owner_id,),
+        ).fetchone()
+    return _outer_task_row(row) if row else None
+
+
+def outer_landing(task_id: str) -> dict[str, Any]:
+    """定稿时落在哪的业务信息（最近一次 land 轮次），重开工作台也能说清去向。"""
+    with _lock, _conn() as conn:
+        row = conn.execute(
+            "SELECT r.payload FROM outer_round r JOIN outer_item i ON i.item_id=r.item_id"
+            " WHERE i.task_id=? AND r.action='land' ORDER BY r.created_at DESC LIMIT 1",
+            (task_id,),
+        ).fetchone()
+    if row is None:
+        return {}
+    try:
+        data = json.loads(row["payload"] or "{}")
+    except (TypeError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def update_outer_landing(owner_id: str, artifact_id: str, landing: dict[str, Any]) -> int:
+    """重新发布同一产物后，把工作台里旧的落地链接改到新文件。
+
+    定稿时存的是当时的文件快照；之后在「AI 产物」页再点一次「放到课程」会生成
+    新文件，旧快照就会指向已删除的历史版本，教师点开是空的。
+    """
+    if not artifact_id:
+        return 0
+    updated = 0
+    with _lock, _conn() as conn:
+        rows = conn.execute(
+            "SELECT r.round_id, r.payload FROM outer_round r"
+            " JOIN outer_item i ON i.item_id=r.item_id"
+            " JOIN outer_task t ON t.task_id=i.task_id"
+            " WHERE t.owner_id=? AND r.action='land'",
+            (owner_id,),
+        ).fetchall()
+        for row in rows:
+            try:
+                data = json.loads(row["payload"] or "{}")
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            if str(data.get("artifactId") or "") != str(artifact_id):
+                continue
+            data.update({k: v for k, v in landing.items() if k != "content"})
+            conn.execute(
+                "UPDATE outer_round SET payload=? WHERE round_id=?",
+                (json.dumps(data, ensure_ascii=False)[:4000], row["round_id"]),
+            )
+            updated += 1
+    return updated
+
+
 def list_outer_tasks(owner_id: str, limit: int = 20) -> list[dict[str, Any]]:
     with _lock, _conn() as conn:
         rows = conn.execute(

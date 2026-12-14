@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import unittest
 from unittest.mock import patch
 
@@ -276,3 +277,92 @@ class ItemSetContentPrefixTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OuterRecentTaskTest(unittest.TestCase):
+    """定稿后工作台要能再打开刚做完的任务，而不是老一辈没跑完的空任务。"""
+
+    def test_recent_prefers_latest_completed_over_older_active(self):
+        from app.memory import store
+
+        owner = "utest_recent_owner"
+        old = store.create_outer_task(owner, "旧的没跑完任务", session_id="s", item_labels=["a"])
+        new = store.create_outer_task(owner, "刚定稿的任务", session_id="s", item_labels=["a"])
+        store.set_outer_task_engine(new["taskId"], owner, status="completed")
+
+        recent = store.recent_outer_task(owner)
+        self.assertEqual(recent["taskId"], new["taskId"])
+        self.assertEqual(recent["status"], "completed")
+        # 旧任务确实还 active，只是不该再抢「最近」
+        self.assertEqual((store.get_outer_task(old["taskId"], owner) or {}).get("status"), "active")
+
+    def test_review_board_carries_landing_info(self):
+        from app import outer_loop
+        from app.memory import store
+
+        owner = "utest_landing_owner"
+        task = store.create_outer_task(owner, "写一份 PPT", session_id="s", item_labels=["导入"])
+        items = store.outer_items(task["taskId"])
+        store.add_outer_round(
+            items[0]["itemId"], "system", "land",
+            json.dumps(
+                {
+                    "landingType": "COURSEWARE",
+                    "courseName": "数据结构",
+                    "businessLabel": "教学课件",
+                    "businessPath": "/courseware/teaching-courseware?courseId=20&resourceId=27",
+                    "fileName": "二叉树遍历.pptx",
+                },
+                ensure_ascii=False,
+            ),
+        )
+        board = outer_loop.execute(
+            "outer.task_review", {"taskId": task["taskId"]}, {"user_id": owner}
+        )
+        self.assertEqual(board["landing"]["businessLabel"], "教学课件")
+        self.assertEqual(
+            board["landing"]["businessPath"],
+            "/courseware/teaching-courseware?courseId=20&resourceId=27",
+        )
+        self.assertEqual(board["items"][0]["content"], "（还没生成）")
+
+    def test_republish_refreshes_landing_link(self):
+        """「AI 产物」页重发同一份产物后，工作台里的落地链接要指到新文件。"""
+        from app import outer_loop
+        from app.memory import store
+
+        owner = "utest_relink_owner"
+        task = store.create_outer_task(owner, "写一份 PPT", session_id="s", item_labels=["导入"])
+        item = store.outer_items(task["taskId"])[0]
+        store.add_outer_round(
+            item["itemId"], "system", "land",
+            json.dumps(
+                {
+                    "landingType": "COURSEWARE",
+                    "artifactId": "25",
+                    "businessLabel": "教学课件",
+                    "businessPath": "/courseware/teaching-courseware?resourceId=23",
+                    "fileName": "old.pptx",
+                },
+                ensure_ascii=False,
+            ),
+        )
+        changed = store.update_outer_landing(
+            owner, "25",
+            {
+                "landingType": "COURSEWARE",
+                "landingRef": "28",
+                "businessPath": "/courseware/teaching-courseware?resourceId=28",
+                "businessLabel": "教学课件",
+                "businessCourse": "数据结构",
+                "fileName": "new.pptx",
+            },
+        )
+        self.assertEqual(changed, 1)
+        board = outer_loop.execute(
+            "outer.task_review", {"taskId": task["taskId"]}, {"user_id": owner}
+        )
+        self.assertTrue(board["landing"]["businessPath"].endswith("resourceId=28"))
+        self.assertEqual(board["landing"]["businessCourse"], "数据结构")
+        # 别的产物不会被误改
+        self.assertEqual(store.update_outer_landing(owner, "999", {"fileName": "x"}), 0)

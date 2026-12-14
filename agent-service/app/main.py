@@ -1182,23 +1182,59 @@ def publish_artifact_to_course(body: dict, authorization: str | None = Header(de
             else f"归档失败：{reason}" if reason else "归档失败"
         )
         raise HTTPException(status_code=400, detail=detail)
+    # 重发同一份产物 → 工作台里定稿时记的落地链接要跟着换到新文件，
+    # 否则点开的是已经删掉的历史版本。
+    owner = _user_key(token)
+    store.update_outer_landing(
+        owner,
+        str(artifact_id),
+        {
+            "landed": True,
+            "landingType": "COURSEWARE",
+            "landingRef": str(info.get("coursewareId") or ""),
+            "businessPath": info.get("path") or "",
+            "businessLabel": info.get("resourceLabel") or "",
+            "businessCourse": info.get("courseName") or "",
+            "fileName": info.get("fileName") or "",
+            "landingNote": (
+                f"已放到《{info.get('courseName') or '课程'}》→ "
+                f"{info.get('resourceLabel')}（{info.get('fileName')}），"
+                "可直接在课程里打开；同时保留在「AI 产物」待审核。"
+            ),
+        },
+    )
     return info
 
 
 @app.get("/api/agent/outer/recent")
 def outer_recent(authorization: str | None = Header(default=None)):
+    """最近一次动过的任务（含已定稿）+ 最近任务列表，供工作台切换。
+
+    以前只取 active：任务一旦定稿就再也打不开，教师点「外循环工作台」看到的
+    是很久以前没跑完的空任务，误以为「写的东西没了」。
+    """
     token = _require_token(authorization)
     owner = _user_key(token)
-    task = store.active_outer_task(owner)
+    task = store.recent_outer_task(owner)
     if task is None:
-        return {"board": None}
+        return {"board": None, "recent": []}
     from app import outer_loop
 
     board = outer_loop.execute(
         "outer.task_review", {"taskId": str(task["taskId"])},
         {"user_id": owner, "session_id": str(task.get("sessionId") or "")},
     )
-    return {"board": board}
+    recent = [
+        {
+            "taskId": t["taskId"],
+            "title": t["title"],
+            "status": t["status"],
+            "updatedAt": t["updatedAt"],
+        }
+        for t in store.list_outer_tasks(owner, 8)
+        if t.get("status") != "archived"
+    ]
+    return {"board": board, "recent": recent}
 
 
 @app.get("/api/agent/outer/board")

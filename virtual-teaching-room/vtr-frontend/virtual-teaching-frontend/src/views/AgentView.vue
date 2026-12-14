@@ -29,6 +29,7 @@ const threadsByBot = ref({})
 const activeThreadId = ref('')
 // 外循环 v2 工作台
 const outerBoard = ref(null)
+const outerRecent = ref([])
 const outerBoardOpen = ref(false)
 const outerBusy = ref(false)
 const outerFeedback = ref('')
@@ -431,10 +432,25 @@ async function openRecentOuter() {
     const d = await apiGet('/agent-api/api/agent/outer/recent')
     if (d.board?.taskId) {
       outerBoard.value = d.board
+      outerRecent.value = d.recent || []
       outerBoardOpen.value = true
+      localStorage.setItem('vtr.outer.lastTask', d.board.taskId)
       await loadOuterEngine()
     } else showToast('还没有外循环任务，输入 /loop 开始')
-  } catch (error) { showToast('没有进行中的外循环任务') }
+  } catch (error) { showToast('外循环任务打不开，稍后再试') }
+}
+
+async function switchOuterTask(taskId) {
+  if (!taskId || taskId === outerBoard.value?.taskId) return
+  try {
+    const d = await apiGet(`/agent-api/api/agent/outer/board?taskId=${encodeURIComponent(taskId)}`)
+    if (d.board) {
+      outerBoard.value = d.board
+      outerShowDetail.value = false
+      localStorage.setItem('vtr.outer.lastTask', taskId)
+      await loadOuterEngine()
+    }
+  } catch (error) { showToast(error?.message || '这个任务打不开') }
 }
 async function loadOuterBoard() {
   if (!outerBoard.value?.taskId) return
@@ -1825,6 +1841,11 @@ onMounted(async () => {
           <span class="outer-board-meta">
             模式 {{ outerBoard?.mode === 'BATCH' ? '批处理生成' : '逐项跟随' }} · 第 {{ outerBoard?.version || 0 }} 版
           </span>
+          <select v-if="outerRecent.length > 1" class="ob-recent-select" :value="outerBoard?.taskId" @change="switchOuterTask($event.target.value)">
+            <option v-for="t in outerRecent" :key="t.taskId" :value="t.taskId">
+              {{ t.title }}（{{ t.status === 'completed' ? '已定稿' : t.status === 'active' ? '进行中' : '已暂停' }}）
+            </option>
+          </select>
         </div>
       </template>
       <div v-if="outerBoard" class="outer-board">
@@ -1878,8 +1899,15 @@ onMounted(async () => {
           <template v-else>
             <div class="ob-icon">🎉</div>
             <h2>已定稿并保存</h2>
-            <p>产物已存为待审草稿，核对后可直接使用。你可以关闭这个窗口。</p>
-            <div class="ob-actions"><el-button @click="outerBoardOpen = false">关闭</el-button></div>
+            <p v-if="outerBoard?.landing?.businessPath">
+              已放到{{ outerBoard.landing.businessCourse ? `《${outerBoard.landing.businessCourse}》→ ` : '' }}{{ outerBoard.landing.businessLabel || outerBoard.landing.resourceLabel || '课程' }}<template v-if="outerBoard.landing.fileName">（{{ outerBoard.landing.fileName }}）</template>，可直接在课程里打开；同时保留在「AI 产物」待审核。
+            </p>
+            <p v-else-if="outerBoard?.landing?.landingNote">{{ outerBoard.landing.landingNote }}</p>
+            <p v-else>产物已存为待审草稿，核对后可直接使用。你可以关闭这个窗口。</p>
+            <div class="ob-actions">
+              <a v-if="outerBoard?.landing?.businessPath" :href="outerBoard.landing.businessPath" target="_blank" rel="noopener" class="ob-open-link">打开{{ outerBoard.landing.businessLabel || '课程资源' }}</a>
+              <el-button @click="outerBoardOpen = false">关闭</el-button>
+            </div>
           </template>
         </div>
 
@@ -2905,6 +2933,9 @@ onMounted(async () => {
 .outer-board-head { display: flex; align-items: baseline; gap: 12px; }
 .outer-board-head strong { font-size: 16px; color: #1f2a44; }
 .outer-board-meta { font-size: 11px; color: #8a93a3; }
+.ob-recent-select { margin-left: auto; max-width: min(320px, 46vw); font-size: 12px; padding: 4px 8px; border: 1px solid #dfe4ec; border-radius: 8px; background: #fff; color: #3d4657; }
+.ob-open-link { display: inline-flex; align-items: center; padding: 8px 16px; border-radius: 8px; background: #2f6fed; color: #fff; font-size: 14px; text-decoration: none; }
+.ob-open-link:hover { background: #2259c7; }
 .outer-board { display: flex; flex-direction: column; gap: 0; min-height: 340px; }
 .outer-board-left, .outer-board-right { min-width: 0; }
 .outer-board-section-title { font-size: 12px; color: #63708a; font-weight: 700; margin-bottom: 8px; }

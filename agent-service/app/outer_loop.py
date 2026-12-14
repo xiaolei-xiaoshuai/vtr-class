@@ -237,6 +237,7 @@ def _review_task(task: dict[str, Any]) -> dict[str, Any]:
         "title": task["title"],
         "mode": str(task.get("mode") or "STEP"),
         "version": int(task.get("currentVersion") or 0),
+        "landing": store.outer_landing(task_id),
         "items": [
             {
                 "seq": i["seq"],
